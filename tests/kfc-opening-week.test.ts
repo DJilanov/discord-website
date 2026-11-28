@@ -22,12 +22,12 @@ test("Opening week has exactly the owner's eight unique slots and correct 10/20/
     ]),
     [
       ["2026-12-10T20:00", 10, "DJ"],
-      ["2026-12-11T11:00", 10, "DJ"],
+      ["2026-12-11T13:00", 10, "DJ"],
       ["2026-12-11T20:00", 20, "DJ"],
       ["2026-12-12T20:00", 10, "Psy"],
       ["2026-12-13T20:00", 20, "Psy"],
-      ["2026-12-14T11:00", 40, "DJ"],
-      ["2026-12-14T11:30", 20, "DJ"],
+      ["2026-12-14T13:00", 40, "DJ"],
+      ["2026-12-14T13:30", 20, "DJ"],
       ["2026-12-14T20:00", 40, "Psy"],
     ],
   );
@@ -56,7 +56,7 @@ test("Opening week has exactly the owner's eight unique slots and correct 10/20/
       preset.capacity,
     );
 });
-test("Morning Hyjal starts at 11:30 CET after the 30-minute Onyxia slot", (): void => {
+test("Daytime Hyjal starts at 13:30 ST after the 30-minute Onyxia slot", (): void => {
   for (const raid of foreverOpeningRaids)
     assert.equal(
       raid.durationMinutes,
@@ -71,7 +71,7 @@ test("Morning Hyjal starts at 11:30 CET after the 30-minute Onyxia slot", (): vo
   const end =
     Date.parse(`${onyxia.localStart}+01:00`) + onyxia.durationMinutes * 60000;
   assert.equal(Date.parse(`${hyjal.localStart}+01:00`), end);
-  assert.match(onyxia.introduction, /Hyjal follows at 11:30 CET/);
+  assert.match(onyxia.introduction, /Hyjal follows at 13:30 ST \(CET\)/);
   assert.doesNotMatch(onyxia.introduction, /at noon/);
 });
 test("Only semi-hardcore descriptions carry the arena joke, full pre-BiS and 95+ goal", (): void => {

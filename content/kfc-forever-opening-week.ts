@@ -28,9 +28,9 @@ export const foreverOpeningRaids: readonly ForeverOpeningRaid[] = [
   },
   {
     key: "2026-12-11-barrow-morning",
-    title: "Barrow Deeps · Morning normal · DJ",
+    title: "Barrow Deeps · Daytime normal · DJ",
     raidName: "Barrow Deeps",
-    localStart: "2026-12-11T11:00",
+    localStart: "2026-12-11T13:00",
     durationMinutes: 120,
     leader: "DJ",
     capacity: 10,
@@ -38,7 +38,7 @@ export const foreverOpeningRaids: readonly ForeverOpeningRaid[] = [
     morning: true,
     assistant: "Vargos",
     introduction:
-      "A proper morning raid for players who prefer daylight hours. We will take Barrow Deeps at a steady, organized pace, with clear calls and room to learn the new encounters.",
+      "An early-afternoon raid for players who prefer daytime hours. We will take Barrow Deeps at a steady, organized pace, with clear calls and room to learn the new encounters.",
   },
   {
     key: "2026-12-11-hyjal-evening",
@@ -83,9 +83,9 @@ export const foreverOpeningRaids: readonly ForeverOpeningRaid[] = [
   },
   {
     key: "2026-12-14-onyxia-morning",
-    title: "Onyxia · Morning normal · DJ",
+    title: "Onyxia · Daytime normal · DJ",
     raidName: "Onyxia's Lair",
-    localStart: "2026-12-14T11:00",
+    localStart: "2026-12-14T13:00",
     durationMinutes: 30,
     leader: "DJ",
     capacity: 40,
@@ -93,13 +93,13 @@ export const foreverOpeningRaids: readonly ForeverOpeningRaid[] = [
     morning: true,
     assistant: "Vargos",
     introduction:
-      "Start the morning with Onyxia and DJ. This is a scheduled 30-minute raid slot, so arrive ready to go. Hyjal follows at 11:30 CET with a separate signup; joining this run does not automatically sign you up for Hyjal.",
+      "Start the afternoon with Onyxia and DJ. This is a scheduled 30-minute raid slot, so arrive ready to go. Hyjal follows at 13:30 ST (CET) with a separate signup; joining this run does not automatically sign you up for Hyjal.",
   },
   {
     key: "2026-12-14-hyjal-morning",
-    title: "Hyjal · Morning normal · DJ",
+    title: "Hyjal · Daytime normal · DJ",
     raidName: "Hyjal Summit",
-    localStart: "2026-12-14T11:30",
+    localStart: "2026-12-14T13:30",
     durationMinutes: 120,
     leader: "DJ",
     capacity: 20,
@@ -107,7 +107,7 @@ export const foreverOpeningRaids: readonly ForeverOpeningRaid[] = [
     morning: true,
     assistant: "Vargos",
     introduction:
-      "Morning Hyjal with DJ, following the earlier Onyxia run. You are welcome to join just Hyjal or sign up for both sessions separately. We will use an organized normal pace with clear calls and time to learn.",
+      "Daytime Hyjal with DJ, following the earlier Onyxia run. You are welcome to join just Hyjal or sign up for both sessions separately. We will use an organized normal pace with clear calls and time to learn.",
   },
   {
     key: "2026-12-14-onyxia-evening",
@@ -196,5 +196,5 @@ export function openingRaidDescription(
     ? "Level 60 with full pre-BiS, including all reputation epics that are BiS for your class/spec. Arrive repaired and fully prepared, use your consumables consistently, and join voice to hear the calls. Slacking or not consuming will not be tolerated. **Performance target: 95+ parses for every member.**"
     : "Be level 60, repaired and ready with suitable gear and basic consumables. Join voice to hear the calls.";
   const assistant = raid.assistant ? `Assistant: ${raid.assistant}.\n\n` : "";
-  return `KFC guild & community raid · Guild members have roster priority.\n\n${assistant}${raid.introduction}${joke}${pace}\n\n**Host:** ${raid.leader === "DJ" ? "Djilanov" : "Psyrogue"}.\n**Group:** ${raid.capacity} players · EU Alliance PvP · ${raid.pace}${raid.morning ? " morning raid" : ""}.\n\n**Preparation**\n${preparation} The posted finish is the planned end of the slot, not a guaranteed full clear.\n\n**Signups**\nOpen registration; the raid leader selects the final roster. KFC guild members have priority over PUGs. PUGs are welcome where places remain; regular raiders are encouraged to join KFC. Signing up is not a confirmed seat. Choose your real character/spec and use Tentative or Absent if plans change. Do not join overlapping lockouts you cannot attend.\n\n**Raid rules v1:** [Read the shared Forever raid policy](${policyUrl}).\nOne tank HR per run; BoEs and recipes reserved for guild raid preparation. Softres links, reserve allowances and named tank HRs will be published after patch datamining and before the raid.`;
+  return `KFC guild & community raid · Guild members have roster priority.\n\n${assistant}${raid.introduction}${joke}${pace}\n\n**Host:** ${raid.leader === "DJ" ? "Djilanov" : "Psyrogue"}.\n**Group:** ${raid.capacity} players · EU Alliance PvP · ${raid.pace}${raid.morning ? " daytime raid" : ""}.\n\n**Preparation**\n${preparation} The posted finish is the planned end of the slot, not a guaranteed full clear.\n\n**Signups**\nOpen registration; the raid leader selects the final roster. KFC guild members have priority over PUGs. PUGs are welcome where places remain; regular raiders are encouraged to join KFC. Signing up is not a confirmed seat. Choose your real character/spec and use Tentative or Absent if plans change. Do not join overlapping lockouts you cannot attend.\n\n**Raid rules v1:** [Read the shared Forever raid policy](${policyUrl}).\nOne tank HR per run; BoEs and recipes reserved for guild raid preparation. Softres links, reserve allowances and named tank HRs will be published after patch datamining and before the raid.`;
 }

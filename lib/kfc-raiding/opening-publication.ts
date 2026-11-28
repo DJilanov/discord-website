@@ -289,7 +289,7 @@ export async function publishOpeningRaid(
     const native = managedNativeEventSchema.parse(
       await client.request(`/guilds/${kfcGuildId}/scheduled-events`, "POST", {
         name: raid.title.slice(0, 100),
-        description: `${raid.capacity} players · ${raid.pace}${raid.morning ? " morning raid" : ""} · Host ${raid.leader === "DJ" ? "Djilanov" : "Psyrogue"}${raid.assistant ? ` · Assistant ${raid.assistant}` : ""}.\n\nSign up with your character on the linked raid post. Interested is a reminder, not a confirmed raid seat.\n\nRaid rules: ${policyUrl}\nSoftres and named tank HRs will be published after patch datamining, before the raid.`,
+        description: `${raid.capacity} players · ${raid.pace}${raid.morning ? " daytime raid" : ""} · Host ${raid.leader === "DJ" ? "Djilanov" : "Psyrogue"}${raid.assistant ? ` · Assistant ${raid.assistant}` : ""}.\n\nSign up with your character on the linked raid post. Interested is a reminder, not a confirmed raid seat.\n\nRaid rules: ${policyUrl}\nSoftres and named tank HRs will be published after patch datamining, before the raid.`,
         scheduled_start_time: event.startsAt,
         scheduled_end_time: event.endsAt,
         entity_type: 3,
