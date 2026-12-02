@@ -1,5 +1,8 @@
 # Daytime raid reschedule — November 28, 2026
 
+Superseded December 2: the owner restored the 11:00 starts following the poll.
+See [the current morning schedule](kfc-morning-raids-2026-12-02.md).
+
 The owner requested later daytime starts following night-shift player feedback.
 The three existing Forever opening-week runs moved two hours later. All times
 below are server time, **CET (UTC+1)** in December. Discord timestamps continue
