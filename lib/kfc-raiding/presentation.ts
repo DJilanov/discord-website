@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { kfcGuildId } from "../../content/kfc-community";
 import {
   editionLabels,
   type Edition,
@@ -22,7 +23,17 @@ export function safeText(value: string, limit = 120): string {
 }
 
 export function messageLink(channelId: string, messageId = channelId): string {
-  return `https://discord.com/channels/1411533815356194968/${channelId}/${messageId}`;
+  return `https://discord.com/channels/${kfcGuildId}/${channelId}/${messageId}`;
+}
+
+export function sessionDiscordUrl(
+  session: RaidSession,
+  posts: RaidingState["posts"] = {},
+): string {
+  const post = posts[session.key];
+  if (post?.status === "sent" && post.threadId)
+    return messageLink(post.threadId);
+  return `https://discord.com/channels/${session.sourceGuildId ?? kfcGuildId}/${session.sourceChannelId}/${session.sourceMessageId}`;
 }
 
 export function sessionMarker(key: string): string {
@@ -96,11 +107,7 @@ export function schedulePanel(
       "No confirmed raid dates are published yet. New runs will appear here.",
     );
   for (const session of raids.slice(0, 8)) {
-    const post = posts[session.key];
-    const url =
-      post?.status === "sent" && post.threadId
-        ? messageLink(post.threadId)
-        : session.signupUrl;
+    const url = sessionDiscordUrl(session, posts);
     lines.push(
       `**[${safeText(session.title, 90)}](${url})**\n<t:${Math.floor(Date.parse(session.startsAt) / 1000)}:f> · ${slotText(session)}${session.host ? ` · ${safeText(session.host, 35)}` : ""}`,
     );
@@ -111,7 +118,7 @@ export function schedulePanel(
     lines.push("\n**Other planned groups**");
     for (const session of other.slice(0, 2))
       lines.push(
-        `[${safeText(session.title, 85)}](${session.signupUrl}) · <t:${Math.floor(Date.parse(session.startsAt) / 1000)}:f>`,
+        `[${safeText(session.title, 85)}](${sessionDiscordUrl(session, posts)}) · <t:${Math.floor(Date.parse(session.startsAt) / 1000)}:f>`,
       );
     if (other.length > 2)
       lines.push(

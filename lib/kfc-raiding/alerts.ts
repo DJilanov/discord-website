@@ -10,7 +10,12 @@ import {
   type RaidingConfig,
   type RaidingState,
 } from "./contracts";
-import { localDigestDate, safeText, upcomingSessions } from "./presentation";
+import {
+  localDigestDate,
+  safeText,
+  sessionDiscordUrl,
+  upcomingSessions,
+} from "./presentation";
 import type { RaidingStore } from "./storage";
 import { RaidingHttpError, type RaidingClient } from "./transport";
 
@@ -155,7 +160,7 @@ export async function deliverDigests(
                 .slice(0, 8)
                 .map(
                   (session): string =>
-                    `[${safeText(session.title, 90)}](${session.signupUrl}) · <t:${Math.floor(Date.parse(session.startsAt) / 1000)}:f>`,
+                    `[${safeText(session.title, 90)}](${sessionDiscordUrl(session, state.posts)}) · <t:${Math.floor(Date.parse(session.startsAt) / 1000)}:f>`,
                 )
                 .join("\n\n"),
               footer: { text: marker },
