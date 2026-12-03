@@ -107,7 +107,7 @@ export async function managedSessions(
         sourceChannelId: post.channelId,
         sourceGuildId: post.guildId,
         sourceMessageId: post.messageId,
-        host: event.organizer.displayName,
+        host: event.leaderName?.trim() || event.organizer.displayName,
         capacity: event.capacity,
         confirmed: event.signups.filter(
           (signup): boolean => signup.status === "accepted",

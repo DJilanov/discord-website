@@ -14,6 +14,7 @@ import {
   auditCredentialsSchema,
 } from "../lib/discord-audit";
 import { kfcRequest } from "../lib/kfc-community";
+import { sameOverwrites } from "../lib/discord-channel-experience";
 import { RaidingStore } from "../lib/kfc-raiding/storage";
 import { raidingClient } from "../lib/kfc-raiding/transport";
 
@@ -86,8 +87,16 @@ async function main(): Promise<void> {
           await kfcRequest(credentials, route, "PATCH", change.patch, {
             channelIds,
             recheck: async (): Promise<void> => {
+              const current = await read();
               assert(
-                isDeepStrictEqual(await read(), before),
+                sameOverwrites(
+                  current.permission_overwrites,
+                  before.permission_overwrites,
+                ) &&
+                  isDeepStrictEqual(
+                    { ...current, permission_overwrites: [] },
+                    { ...before, permission_overwrites: [] },
+                  ),
                 "Channel changed during discovery update; retry after reviewing it.",
               );
             },
@@ -95,9 +104,11 @@ async function main(): Promise<void> {
         const after = await read();
         for (const [key, value] of Object.entries(change.patch))
           assert.equal(after[key as "name" | "topic"], value);
-        assert.deepEqual(
-          after.permission_overwrites,
-          before.permission_overwrites,
+        assert(
+          sameOverwrites(
+            after.permission_overwrites,
+            before.permission_overwrites,
+          ),
         );
         assert.equal(after.parent_id, before.parent_id);
         assert.equal(after.position, before.position);

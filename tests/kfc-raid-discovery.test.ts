@@ -4,6 +4,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { kfcApplicationId, kfcGuildId } from "../content/kfc-community";
+import { sameOverwrites } from "../lib/discord-channel-experience";
+import { managedSessions } from "../lib/kfc-raiding/sources";
+import type { PrismaClient } from "@prisma/client";
 import {
   raidingConfigSchema,
   raidingStateSchema,
@@ -99,6 +102,54 @@ test("an unselected roster leads with real interest instead of zero confirmed se
       session({ confirmed: 7, registered: 3, pending: 1, bench: 2 }),
     ),
     "13 signed up · 7/10 selected · 2 on bench",
+  );
+});
+
+test("permission verification ignores API ordering and catches actual policy changes", () => {
+  const entries = [
+    { id: id(70), type: 0 as const, allow: "66560", deny: "0" },
+    { id: id(71), type: 1 as const, allow: "1024", deny: "0" },
+  ];
+  assert(sameOverwrites(entries, [...entries].reverse()));
+  assert(!sameOverwrites(entries, [entries[0], { ...entries[1], allow: "0" }]));
+  assert(!sameOverwrites(entries, [entries[0]]));
+});
+
+test("managed schedules use the named raid leader instead of a generic account label", async () => {
+  const cfg = {
+    ...config,
+    managedNativeEvents: { cmv1111111111111111111111: id(99) },
+  };
+  const event = {
+    id: "cmv1111111111111111111111",
+    game: "forever",
+    title: "Hyjal · Normal · Psy",
+    raidName: "Hyjal",
+    eventType: "raid",
+    status: "open",
+    startsAt: new Date("2026-12-13T19:00:00Z"),
+    endsAt: new Date("2026-12-13T21:00:00Z"),
+    capacity: 20,
+    organizer: { displayName: "Community member" },
+    leaderName: "Psyrogue",
+    signups: [],
+    discordPost: {
+      channelId: id(80),
+      messageId: id(81),
+      guildId: kfcGuildId,
+      visibility: "community",
+      confirmedAt: new Date(),
+      approvedAt: new Date(),
+    },
+  };
+  const database = {
+    foreverRaidEvent: { findMany: async (): Promise<unknown[]> => [event] },
+  } as unknown as Pick<PrismaClient, "foreverRaidEvent">;
+  assert.equal((await managedSessions(database, cfg, now))[0].host, "Psyrogue");
+  event.leaderName = " ";
+  assert.equal(
+    (await managedSessions(database, cfg, now))[0].host,
+    "Community member",
   );
 });
 

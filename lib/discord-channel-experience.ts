@@ -35,7 +35,7 @@ export interface ExperiencePatch {
   available_tags?: ExperienceTag[];
 }
 
-function sameOverwrites(
+export function sameOverwrites(
   left: ExperienceChannel["permission_overwrites"],
   right: ExperienceChannel["permission_overwrites"],
 ): boolean {
