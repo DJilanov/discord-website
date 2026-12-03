@@ -139,10 +139,10 @@ export function schedulePanel(
   }
   if (game === "forever")
     details.push(
-      "\n**Your hosts**\nDjilanov: morning/daytime and hardcore runs.\nPsyrogue: standard daily 20:00 Central European runs.\nCasual groups and semi-hardcore teams: two 10-player and one 20-player. Dates appear when published.",
+      "**Your hosts**\nDjilanov: morning/daytime and hardcore runs.\nPsyrogue: standard daily 20:00 Central European runs.\nCasual groups and semi-hardcore teams: two 10-player and one 20-player. Dates appear when published.",
     );
   details.push(
-    "\nTimes above follow your Discord timezone. Open the signup for requirements, loot and current places. **Interested does not reserve a raid seat.**",
+    "Times above follow your Discord timezone. Open the signup for requirements, loot and current places. **Interested does not reserve a raid seat.**",
   );
   return {
     content: "",

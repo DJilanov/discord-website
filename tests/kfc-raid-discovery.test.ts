@@ -199,6 +199,13 @@ test("the overview highlights the next raid and two following runs in date order
   assert.deepEqual(payload.allowed_mentions, { parse: [] });
 });
 
+test("schedule descriptions already match Discord's edge-whitespace normalization", () => {
+  for (const game of ["forever", "tbc"] as const)
+    for (const sources of [[], [session({ game })]])
+      for (const embed of schedulePanel(game, sources, config, now, now).embeds)
+        assert.equal(embed.description, embed.description?.trim());
+});
+
 test("long escaped titles and rosters fit Discord embed and button budgets", () => {
   const sources = Array.from({ length: 14 }, (_, i) =>
     session({
