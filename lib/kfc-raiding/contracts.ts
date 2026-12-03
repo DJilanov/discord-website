@@ -32,6 +32,7 @@ export const raidingConfigSchema = z.object({
   spaces: z.object({ forever: spaceSchema, tbc: spaceSchema }),
   digestHour: z.number().int().min(0).max(23).default(18),
   digestsEnabled: z.boolean().default(false),
+  weeklyRoundupEditions: z.array(z.enum(editions)).max(2).default([]),
   explicitManagedIds: z
     .array(z.string().regex(/^[a-z0-9]{20,40}$/))
     .default([]),
@@ -60,6 +61,8 @@ export interface RaidSession {
   capacity: number | null;
   confirmed: number | null;
   registered: number | null;
+  pending?: number;
+  bench?: number;
   source: "managed" | "raid-helper";
 }
 
@@ -81,6 +84,8 @@ export const raidSessionSchema: z.ZodType<RaidSession> = z.object({
   capacity: z.number().int().nullable(),
   confirmed: z.number().int().nullable(),
   registered: z.number().int().nullable(),
+  pending: z.number().int().nonnegative().optional(),
+  bench: z.number().int().nonnegative().optional(),
   source: z.enum(["managed", "raid-helper"]),
 });
 

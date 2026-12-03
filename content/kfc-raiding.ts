@@ -31,7 +31,7 @@ export const raidingLayout = {
   forever: {
     categoryId: "1548517693957869619",
     chatId: "1548519535177629707",
-    scheduleName: "forever-schedule",
+    scheduleName: "forever-raid-signups",
     forumName: "forever-raids",
     voiceName: "Forever Raid Voice 1",
   },
@@ -52,6 +52,12 @@ export const raidingLayout = {
     voiceName: string;
   }
 >;
+
+export const raidScheduleTopic =
+  "Upcoming raids — open a raid, press Sign up, choose your character. Times inside each post follow your Discord timezone. Optional reminders are in the pinned schedule.";
+
+export const raidForumTopic =
+  "Find your raid → open its post → press Sign up → choose your character. Read the local start time, preparation and loot rules first. Signed up means awaiting roster selection; Confirmed means a place. Keep raid questions in that post. For Raid-Helper runs, use the linked original signup.";
 
 export function forumGuide(game: Edition): MessagePayload {
   return {

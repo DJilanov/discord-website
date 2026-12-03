@@ -91,7 +91,8 @@ function description(
   posts: RaidingState["posts"] = {},
 ): string {
   return schedulePanel(source.game, [source], config, now, now, false, posts)
-    .embeds[0].description!;
+    .embeds.map((embed) => embed.description ?? "")
+    .join("\n");
 }
 
 for (const game of ["forever", "tbc"] as const) {

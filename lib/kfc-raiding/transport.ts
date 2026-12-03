@@ -169,7 +169,9 @@ export function raidingClient(
         if (suffix === "/messages")
           allowed = editions.some(
             (game): boolean =>
-              config.spaces[game].schedule.channelId === channel,
+              config.spaces[game].schedule.channelId === channel ||
+              (config.weeklyRoundupEditions.includes(game) &&
+                config.spaces[game].chatId === channel),
           );
       }
       if ((method === "PUT" || method === "DELETE") && roleRoute && member![2])
@@ -207,7 +209,14 @@ export function raidingClient(
           if (
             mentions.roles?.some((id): boolean => !roles.has(id)) ||
             (mentions.roles?.length &&
-              !(method === "POST" && suffix === "/messages"))
+              !(
+                method === "POST" &&
+                suffix === "/messages" &&
+                editions.some(
+                  (game): boolean =>
+                    config.spaces[game].schedule.channelId === channel,
+                )
+              ))
           )
             throw new Error("Unapproved raiding mention.");
         }

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { kfcGuildId } from "../../content/kfc-community";
+import { signupSummary } from "./signup-summary";
 import {
   editionLabels,
   type Edition,
@@ -73,12 +74,6 @@ export function upcomingSessions(
     );
 }
 
-function slotText(session: RaidSession): string {
-  if (session.confirmed === null || session.capacity === null)
-    return "View signup";
-  return `${session.confirmed}/${session.capacity} confirmed${session.registered ? ` · ${session.registered} awaiting selection` : ""}`;
-}
-
 export function schedulePanel(
   game: Edition,
   sessions: readonly RaidSession[],
@@ -96,58 +91,90 @@ export function schedulePanel(
   const other = upcoming.filter(
     (session): boolean => session.eventType !== "raid",
   );
-  const lines: string[] = [];
+  const lines: string[] = [
+    "Open a raid below → **Sign up** → choose your character. Check preparation and loot before confirming.",
+  ];
   if (stale)
     lines.push(
       "⚠️ **Schedule refresh delayed. Check the linked signup before making plans.**\n",
     );
-  lines.push("**Next raids**");
   if (!raids.length)
     lines.push(
       "No confirmed raid dates are published yet. New runs will appear here.",
     );
-  for (const session of raids.slice(0, 8)) {
-    const url = sessionDiscordUrl(session, posts);
-    lines.push(
-      `**[${safeText(session.title, 90)}](${url})**\n<t:${Math.floor(Date.parse(session.startsAt) / 1000)}:f> · ${slotText(session)}${session.host ? ` · ${safeText(session.host, 35)}` : ""}`,
-    );
+  const visible = raids.slice(0, 8);
+  const renderRaids = (): string => {
+    const entries = [...lines];
+    for (const [index, session] of visible.entries()) {
+      if (index === 0) entries.push("**NEXT RAID**");
+      if (index === 1) entries.push("**COMING UP NEXT**");
+      if (index === 3) entries.push("**ALSO SCHEDULED**");
+      const start = Math.floor(Date.parse(session.startsAt) / 1000);
+      entries.push(
+        `**[${safeText(session.title, 65)}](${sessionDiscordUrl(session, posts)})**\n<t:${start}:f>${index === 0 ? ` · <t:${start}:R>` : ""}\n${signupSummary(session)}${session.host ? ` · Leader: ${safeText(session.host, 20)}` : ""}`,
+      );
+    }
+    if (raids.length > visible.length)
+      entries.push(
+        `**${raids.length - visible.length} more runs:** open <#${space.forumId}>.`,
+      );
+    return entries.join("\n\n");
+  };
+  let description = renderRaids();
+  while (description.length > 4096 && visible.length > 1) {
+    visible.pop();
+    description = renderRaids();
   }
-  if (raids.length > 8)
-    lines.push(`**${raids.length - 8} more runs:** open <#${space.forumId}>.`);
+  const details: string[] = [];
   if (other.length) {
-    lines.push("\n**Other planned groups**");
+    details.push("**Other planned groups**");
     for (const session of other.slice(0, 2))
-      lines.push(
+      details.push(
         `[${safeText(session.title, 85)}](${sessionDiscordUrl(session, posts)}) · <t:${Math.floor(Date.parse(session.startsAt) / 1000)}:f>`,
       );
     if (other.length > 2)
-      lines.push(
+      details.push(
         `${other.length - 2} more groups are linked from their event posts.`,
       );
   }
   if (game === "forever")
-    lines.push(
+    details.push(
       "\n**Your hosts**\nDjilanov: morning/daytime and hardcore runs.\nPsyrogue: standard daily 20:00 Central European runs.\nCasual groups and semi-hardcore teams: two 10-player and one 20-player. Dates appear when published.",
     );
-  lines.push(
+  details.push(
     "\nTimes above follow your Discord timezone. Open the signup for requirements, loot and current places. **Interested does not reserve a raid seat.**",
   );
   return {
     content: "",
     embeds: [
       {
-        title: `${editionLabels[game]} · Upcoming runs`,
-        description: lines.join("\n\n"),
+        title: `${editionLabels[game]} · Raid signups`,
+        description,
         color: game === "forever" ? 0xe7b65b : 0x78bd70,
         footer: {
           text: `Next 60 days · Checked ${verifiedAt.toISOString().slice(0, 16).replace("T", " ")} UTC`,
         },
+      },
+      {
+        title: "Before you join",
+        description: details.join("\n\n"),
+        color: game === "forever" ? 0xe7b65b : 0x78bd70,
       },
     ],
     components: [
       {
         type: 1,
         components: [
+          ...(raids[0]
+            ? [
+                {
+                  type: 2 as const,
+                  style: 5 as const,
+                  label: "Open next raid",
+                  url: sessionDiscordUrl(raids[0], posts),
+                },
+              ]
+            : []),
           {
             type: 2,
             style: 5,
@@ -183,7 +210,7 @@ export function sessionPanel(session: RaidSession): MessagePayload {
   const start = Math.floor(Date.parse(session.startsAt) / 1000);
   const fields = [
     { name: "Start", value: `<t:${start}:F>\n<t:${start}:R>`, inline: true },
-    { name: "Signup", value: slotText(session), inline: true },
+    { name: "Signup", value: signupSummary(session), inline: true },
     {
       name: "Host",
       value: session.host ? safeText(session.host, 80) : "See original signup",

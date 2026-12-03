@@ -68,7 +68,9 @@ export async function managedSessions(
       discordPost: true,
       organizer: { select: { displayName: true } },
       signups: {
-        where: { status: { in: ["accepted", "registered"] } },
+        where: {
+          status: { in: ["accepted", "registered", "pending", "bench"] },
+        },
         select: { status: true },
       },
     },
@@ -112,6 +114,12 @@ export async function managedSessions(
         ).length,
         registered: event.signups.filter(
           (signup): boolean => signup.status === "registered",
+        ).length,
+        pending: event.signups.filter(
+          (signup): boolean => signup.status === "pending",
+        ).length,
+        bench: event.signups.filter(
+          (signup): boolean => signup.status === "bench",
         ).length,
         source: "managed",
       },

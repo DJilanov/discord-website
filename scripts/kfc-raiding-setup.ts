@@ -14,6 +14,8 @@ import {
   helpTags,
   raidTags,
   raidingLayout,
+  raidForumTopic,
+  raidScheduleTopic,
 } from "../content/kfc-raiding";
 import { collectDiscordAudit } from "../lib/discord-audit-client";
 import {
@@ -49,7 +51,7 @@ async function main(): Promise<void> {
   const snapshot = await collectDiscordAudit(credentials);
   const root = path.join(process.cwd(), ".data/kfc-raiding");
   const wanted = [
-    "forever-schedule",
+    raidingLayout.forever.scheduleName,
     "forever-raids",
     "Forever Raid Voice 1",
     "tbc-raids",
@@ -204,6 +206,7 @@ async function main(): Promise<void> {
       type: forum ? 15 : kind === "voice" ? 2 : 0,
       parent_id: parent,
       permission_overwrites: overwrites(kind),
+      ...(kind === "schedule" ? { topic: raidScheduleTopic } : {}),
       ...(forum
         ? {
             default_forum_layout: 1,
@@ -218,7 +221,7 @@ async function main(): Promise<void> {
             ),
             topic:
               kind === "raid"
-                ? "One post per raid session. Include date/time, host/team, access, preparation, loot and one authoritative signup. Keep updates and conversation in that post. No mass mentions or bump spam."
+                ? raidForumTopic
                 : "One request per post. Include your TBC character/spec and a clear question. Keep private information out of screenshots. Tag Gear, Logs, Preparation or Attendance; mark resolved when answered.",
           }
         : {}),
@@ -320,8 +323,7 @@ async function main(): Promise<void> {
         "PATCH",
         {
           name: layout.scheduleName,
-          topic:
-            "Upcoming TBC runs in start-time order. Use the pinned schedule; open the original signup for roster, preparation and loot. Optional alerts are below.",
+          topic: raidScheduleTopic,
           permission_overwrites: kfcOverwrites(channel, snapshot, "read-only"),
         },
         { channelIds: allowed },

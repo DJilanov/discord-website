@@ -205,8 +205,8 @@ test("Schedule is compact, honest about pending seats and includes existing leve
     now,
     now,
   );
-  const text = payload.embeds[0].description!;
-  assert.match(text, /7\/20 confirmed · 3 awaiting selection/);
+  const text = payload.embeds.map((embed) => embed.description ?? "").join("\n");
+  assert.match(text, /10 signed up · 7\/20 selected/);
   assert.match(text, /Other planned groups/);
   assert.match(text, /Djilanov/);
   assert.match(text, /Psyrogue/);

@@ -18,6 +18,7 @@ import {
 } from "./presentation";
 import type { RaidingStore } from "./storage";
 import { RaidingHttpError, type RaidingClient } from "./transport";
+import { deliverWeeklyRoundups } from "./weekly-roundups";
 
 export async function syncAlertSubscriptions(
   game: Edition,
@@ -103,6 +104,7 @@ export async function deliverDigests(
   client: RaidingClient,
   now: Date,
 ): Promise<void> {
+  await deliverWeeklyRoundups(sessions, config, state, store, client, now);
   if (!config.digestsEnabled) return;
   const date = localDigestDate(now, config.digestHour);
   if (!date) return;
