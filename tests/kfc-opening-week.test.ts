@@ -26,7 +26,7 @@ test("Opening week has the owner's nine unique slots and correct 10/20/40 capaci
       ["2026-12-10T20:00", 10, "DJ"],
       ["2026-12-11T11:00", 10, "DJ"],
       ["2026-12-11T20:00", 20, "DJ"],
-      ["2026-12-12T20:00", 10, "Psy"],
+      ["2026-12-10T20:00", 10, "Psy"],
       ["2026-12-13T20:00", 20, "Psy"],
       ["2026-12-14T11:00", 40, "DJ"],
       ["2026-12-14T11:30", 20, "DJ"],
@@ -58,6 +58,23 @@ test("Opening week has the owner's nine unique slots and correct 10/20/40 capaci
       Object.values(preset.roleCaps).reduce((sum, count) => sum + count, 0),
       preset.capacity,
     );
+});
+test("Psy's existing Barrow signup becomes the parallel semi-hardcore run", (): void => {
+  const dj = selectOpeningRaids("2026-12-10-barrow-evening")[0];
+  const psy = selectOpeningRaids("2026-12-12-barrow-evening")[0];
+  assert.equal(psy.localStart, dj.localStart);
+  assert.equal(psy.durationMinutes, dj.durationMinutes);
+  assert.equal(psy.capacity, 10);
+  assert.equal(psy.pace, "Semi-hardcore");
+  assert.equal(psy.assistant, "DJ");
+  assert.equal(psy.authorizationRef, "owner-parallel-barrow-2026-12-05");
+  assert.match(psy.title, /Semi-hardcore/);
+  const description = openingRaidDescription(psy, policyUrl);
+  assert.match(description, /alongside DJ's group/);
+  assert.match(description, /not selected for DJ's roster/);
+  assert.match(description, /95\+/);
+  assert.match(description, /raid leader selects the final roster/);
+  assert.ok(description.length <= 3000);
 });
 test("The extra daytime run is selected alone and keeps its own normal-raid signup", (): void => {
   const selected = selectOpeningRaids("2026-12-15-barrow-daytime");

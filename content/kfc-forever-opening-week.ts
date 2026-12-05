@@ -55,18 +55,20 @@ export const foreverOpeningRaids: readonly ForeverOpeningRaid[] = [
       "Opening-week Hyjal with KFC's semi-hardcore group. Bring your preparation and focus; expect coordinated pulls, useful feedback and adjustments as we learn the new content. Clean progress matters more than a stopwatch in week one.",
   },
   {
+    // Keep the publication key stable when rescheduling the existing signup.
     key: "2026-12-12-barrow-evening",
-    title: "Barrow Deeps · Normal · Psy",
+    title: "Barrow Deeps · Semi-hardcore · Psy",
     raidName: "Barrow Deeps",
-    localStart: "2026-12-12T20:00",
+    localStart: "2026-12-10T20:00",
     durationMinutes: 120,
     leader: "Psy",
     assistant: "DJ",
     capacity: 10,
-    pace: "Normal",
+    pace: "Semi-hardcore",
     morning: false,
+    authorizationRef: "owner-parallel-barrow-2026-12-05",
     introduction:
-      "An organized evening Barrow Deeps run with Psyrogue. A normal community pace: listen to calls, help the group and enjoy the first raid week. New encounters will be explained as we work through them.",
+      "A second semi-hardcore Barrow Deeps group led by Psyrogue, running alongside DJ's group on December 10 at 20:00 ST (CET). Players not selected for DJ's roster join this signup so Psy can form the second group. Both runs share the semi-hardcore preparation requirements below. Opening-week learning and clean execution come first.",
   },
   {
     key: "2026-12-13-hyjal-evening",
