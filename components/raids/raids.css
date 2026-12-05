@@ -756,6 +756,10 @@ label.raid-form {
   border-color: var(--green);
   color: var(--green);
 }
+.raid-notice.warning {
+  border-color: var(--gold);
+  color: var(--gold);
+}
 .raid-summary {
   display: flex;
   gap: 24px;

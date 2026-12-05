@@ -644,6 +644,9 @@ export function EventRoster({
     [event.game, event.roleCaps, event.signups, parties],
   );
   const arrangeAllowed = event.isOrganizer && event.status === "open";
+  const selectedTanks = roster.confirmed.filter(
+    (signup) => signup.role === "tank",
+  ).length;
 
   async function persist(next: RosterParty[], message: string): Promise<void> {
     if (sameRosterLayout(templates, next)) {
@@ -751,13 +754,21 @@ export function EventRoster({
 
   return (
     <div className="raid-visual-roster raid-party-roster">
+      {event.isOrganizer && selectedTanks > event.roleCaps.tank && (
+        <p className="raid-notice warning" role="status">
+          {selectedTanks} tanks selected · target {event.roleCaps.tank}.
+          Additional tanks are allowed within the {event.capacity}-player raid
+          limit.
+        </p>
+      )}
       {event.admission === "open" && waitingLists[0]}
       {editor}
       <div className="raid-confirmed-heading">
         <div>
           <h3>Raid parties</h3>
           <p className="fine-print">
-            Five players per party · support labels distinguish party and raid scope
+            Five players per party · support labels distinguish party and raid
+            scope
           </p>
         </div>
         <span>

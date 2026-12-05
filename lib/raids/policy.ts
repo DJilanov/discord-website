@@ -88,12 +88,6 @@ export function validateEvent(
       400,
       "The start and both closing times must be in the future.",
     );
-  if (
-    definition.combatRoles &&
-    Object.values(input.roleCaps).reduce((sum, count) => sum + count, 0) <
-      input.capacity
-  )
-    throw new HttpError(400, "Role limits must allow the full event capacity.");
   if (Object.values(input.roleCaps).some((count) => count > input.capacity))
     throw new HttpError(400, "A role limit cannot exceed total capacity.");
   if (!input.catalogId && (input.reserveLimit || input.hardReserves.length))
@@ -123,7 +117,9 @@ export function seatAvailable(
   );
   return (
     accepted.length < capacity &&
+    // Tanks use a planning target; extra tanks still consume ordinary raid seats.
     (role === "participant" ||
+      role === "tank" ||
       accepted.filter((signup) => signup.role === role).length < caps[role])
   );
 }

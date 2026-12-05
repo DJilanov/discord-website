@@ -402,7 +402,7 @@ test("Future phase planning has no thirty-day cap; invalid quotas and missing ca
   assert.throws(() =>
     validateEvent({ ...input, reserveLimit: 2 }, new Date("2026-10-02T12:00Z")),
   );
-  assert.throws(() =>
+  assert.doesNotThrow(() =>
     validateEvent(
       { ...input, roleCaps: { tank: 1, healer: 1, damage: 1 } },
       new Date("2026-10-02T12:00Z"),
@@ -414,8 +414,43 @@ test("Future phase planning has no thirty-day cap; invalid quotas and missing ca
       healer: 1,
       damage: 1,
     }),
-    false,
+    true,
   );
+});
+test("Tank targets permit extra tanks while capacity and other role limits remain enforced", (): void => {
+  const selected = [
+    { id: "tank-one", role: "tank", status: "accepted" },
+    { id: "tank-two", role: "tank", status: "accepted" },
+  ];
+  const caps = { tank: 2, healer: 1, damage: 1 };
+  assert(seatAvailable(selected, "tank", 3, caps));
+  assert(seatAvailable(selected, "tank", 3, { ...caps, tank: 0 }));
+  assert(
+    !seatAvailable(
+      [...selected, { id: "tank-three", role: "tank", status: "accepted" }],
+      "tank",
+      3,
+      caps,
+    ),
+  );
+  assert(
+    seatAvailable(
+      [...selected, { id: "tank-three", role: "tank", status: "accepted" }],
+      "tank",
+      3,
+      caps,
+      "tank-three",
+    ),
+  );
+  for (const role of ["healer", "damage"] as const)
+    assert(
+      !seatAvailable(
+        [{ id: "existing", role, status: "accepted" }],
+        role,
+        10,
+        caps,
+      ),
+    );
 });
 test("Snapshot checksum survives PostgreSQL JSONB key reordering", () => {
   assert.equal(

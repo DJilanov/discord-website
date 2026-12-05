@@ -6,8 +6,8 @@ import { EventRoster } from "../components/raids/event-roster";
 import { summarizeEventRoster } from "../lib/raids/event-preview";
 import type { EventView } from "../lib/raids/contracts";
 
-test("Open raid signups are visible before empty party slots without being auto-confirmed", (): void => {
-  const event: EventView = {
+function rosterFixture(): EventView {
+  return {
     id: "cmv1111111111111111111111",
     game: "forever",
     realm: "",
@@ -60,6 +60,10 @@ test("Open raid signups are visible before empty party slots without being auto-
       },
     ],
   };
+}
+
+test("Open raid signups are visible before empty party slots without being auto-confirmed", (): void => {
+  const event = rosterFixture();
   const roster = summarizeEventRoster(
     event.signups,
     event.capacity,
@@ -85,4 +89,50 @@ test("Open raid signups are visible before empty party slots without being auto-
   );
   assert.equal(roster.confirmed.length, 0);
   assert.equal(event.signups[0].status, "registered");
+});
+
+test("An organizer sees an advisory warning when selected tanks exceed their target", (): void => {
+  for (const [selected, warning] of [
+    [2, false],
+    [3, true],
+  ] as const) {
+    const event = rosterFixture();
+    event.signups = Array.from({ length: selected }, (_, index) => ({
+      ...event.signups[0],
+      id: `tank-${index}`,
+      status: "accepted",
+      partyIndex: 0,
+      slotIndex: index,
+    }));
+    const markup = renderToStaticMarkup(
+      <EventRoster
+        event={event}
+        roster={summarizeEventRoster(
+          event.signups,
+          event.capacity,
+          event.roleCaps,
+          true,
+        )}
+        open
+        busy={false}
+        onAdmit={(): void => {}}
+        onSaveLayout={async (): Promise<boolean> => true}
+      />,
+    );
+    const $ = load(markup);
+    assert.equal(
+      $('.raid-notice.warning[role="status"]').length,
+      warning ? 1 : 0,
+    );
+    if (warning) {
+      assert.match(
+        $(".raid-notice.warning").text(),
+        /3 tanks selected · target 2/,
+      );
+      assert.match(
+        $(".raid-notice.warning").text(),
+        /Additional tanks are allowed/,
+      );
+    }
+  }
 });

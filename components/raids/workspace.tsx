@@ -108,13 +108,21 @@ function number(data: FormData, key: string): number {
 function Notice({
   error,
   success,
+  revealError = false,
 }: {
   error: string;
   success?: string;
+  revealError?: boolean;
 }): React.JSX.Element | null {
+  const notice = useRef<HTMLParagraphElement>(null);
+  useEffect((): void => {
+    if (revealError && error)
+      notice.current?.scrollIntoView({ block: "nearest" });
+  }, [error, revealError]);
   if (!error && !success) return null;
   return (
     <p
+      ref={notice}
       className={`raid-notice ${error ? "error" : "success"}`}
       role={error ? "alert" : "status"}
     >
@@ -1322,7 +1330,7 @@ export function CreateRaid({
                       {role === "damage"
                         ? "Damage"
                         : role === "tank"
-                          ? "Tanks"
+                          ? "Tank target"
                           : "Healers"}
                       <input
                         type="number"
@@ -1602,6 +1610,7 @@ export function RaidDetail({
   const [error, setError] = useState(""),
     [success, setSuccess] = useState(""),
     [busy, setBusy] = useState(false);
+  const [noticeTarget, setNoticeTarget] = useState<"page" | "roster">("page");
   const [cancel, setCancel] = useState(false);
   const [editing, setEditing] = useState(false);
   const refreshStatus = useEventRefresh(
@@ -1660,15 +1669,23 @@ export function RaidDetail({
   async function mutate(
     body: unknown,
     confirmation: string,
-    chooseReserves = false,
+    options: {
+      chooseReserves?: boolean;
+      noticeTarget?: "page" | "roster";
+    } = {},
   ): Promise<boolean> {
     setBusy(true);
     setError("");
     setSuccess("");
+    setNoticeTarget(options.noticeTarget ?? "page");
     try {
       await postRaid(`/api/raids/${event.id}`, body);
       setSuccess(confirmation);
-      if (chooseReserves && event.catalog && reserveQuota(event, role) > 0) {
+      if (
+        options.chooseReserves &&
+        event.catalog &&
+        reserveQuota(event, role) > 0
+      ) {
         router.push(`/raids/${event.id}/reserves`);
         return true;
       }
@@ -1852,7 +1869,7 @@ export function RaidDetail({
             )}
         </section>
       )}
-      <Notice error={error} success={success} />
+      {noticeTarget === "page" && <Notice error={error} success={success} />}
       {editing && event.isOrganizer && event.status === "open" && (
         <section
           className="raid-event-editor"
@@ -1950,7 +1967,9 @@ export function RaidDetail({
                 {roster.groups.map((group) => (
                   <span key={group.role}>
                     <RoleIcon role={group.role} />
-                    {group.role}: {group.signups.length}/{group.limit}
+                    {group.role === "tank"
+                      ? `Tanks: ${group.signups.length} selected · target ${group.limit}`
+                      : `${group.role}: ${group.signups.length}/${group.limit}`}
                   </span>
                 ))}
               </div>
@@ -1974,6 +1993,7 @@ export function RaidDetail({
                     },
                   },
                   "Roster updated.",
+                  { noticeTarget: "roster" },
                 )
               }
               onSaveLayout={(assignments) =>
@@ -1987,9 +2007,13 @@ export function RaidDetail({
                     },
                   },
                   "Party layout saved.",
+                  { noticeTarget: "roster" },
                 )
               }
             />
+            {noticeTarget === "roster" && (
+              <Notice error={error} success={success} revealError />
+            )}
           </section>
           <RosterConfirmations event={event} initialNow={initialNow} />
           {event.isOrganizer && (
@@ -2212,7 +2236,7 @@ export function RaidDetail({
                         : event.catalog && reserveQuota(event, role) > 0
                           ? "Signup saved. Choose your soft reserves."
                           : "Signup saved.",
-                    attendance === "joining",
+                    { chooseReserves: attendance === "joining" },
                   );
                 }}
               >

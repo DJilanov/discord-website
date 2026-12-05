@@ -479,6 +479,120 @@ test.afterAll(async () => {
     await db.$disconnect();
   }
 });
+test("Tank targets allow a third tank and roster errors remain visible", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120000);
+  const service = raidService(db);
+  const members = await Promise.all(
+    memberIds.map((id) =>
+      db.foreverMember.findUniqueOrThrow({ where: { id } }),
+    ),
+  );
+  const id = await service.create(members[0], {
+    requestKey: randomUUID(),
+    game: "forever",
+    realm: "",
+    eventType: "raid",
+    title: "Synthetic tank target browser check",
+    raidName: "Barrow Deeps",
+    region: "EU",
+    faction: "Alliance",
+    ruleset: "PvP",
+    localStart: "2035-11-05T19:00",
+    durationMinutes: 120,
+    signupMinutesBefore: 15,
+    reserveMinutesBefore: 15,
+    capacity: 10,
+    roleCaps: { tank: 2, healer: 2, damage: 6 },
+    admission: "open",
+    description: "Synthetic local roster verification",
+    catalogId: null,
+    reserveLimit: 0,
+    reserveLimits: null,
+    allowDuplicates: false,
+    hardReserves: [],
+  });
+  for (const [index, member] of members.entries()) {
+    const character = await service.addCharacter(member, {
+      name: ["Target Alpha", "Target Beta", "Target Gamma"][index],
+      className: "Warrior",
+      specialization: "Protection",
+      region: "EU",
+      faction: "Alliance",
+      ruleset: "PvP",
+    });
+    await service.signup(member, id, {
+      characterId: character.id,
+      specialization: "Protection",
+      role: "tank",
+      acknowledge: true,
+    });
+    if (index < 2) {
+      const current = await service.get(members[0], id);
+      const signup = current.signups.find(
+        (row) => row.character.name === character.name,
+      )!;
+      await service.manage(members[0], id, {
+        action: "admit",
+        version: current.version,
+        signupId: signup.id,
+        status: "accepted",
+      });
+    }
+  }
+  const before = await service.get(members[0], id);
+  const third = before.signups.find(
+    (row) => row.character.name === "Target Gamma",
+  )!;
+  await signIn(context);
+  await page.goto(`/raids/${id}`);
+  await expect(page.locator(".raid-notice.warning")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Accept Target Gamma", exact: true })
+    .click();
+  const warning = page.locator(".raid-notice.warning");
+  await expect(warning).toContainText("3 tanks selected · target 2");
+  expect(
+    (await db.foreverRaidSignup.findUniqueOrThrow({ where: { id: third.id } }))
+      .status,
+  ).toBe("accepted");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await warning.scrollIntoViewIfNeeded();
+    await expect(warning).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: `artifacts/tank-target-warning-${width}.png`,
+    });
+  }
+  await page.route(`**/api/raids/${id}`, async (route): Promise<void> => {
+    if (route.request().method() === "POST") {
+      await route.fulfill({
+        status: 409,
+        json: { error: "Synthetic roster conflict" },
+      });
+      return;
+    }
+    await route.continue();
+  });
+  await page
+    .getByRole("button", { name: "Bench Target Gamma", exact: true })
+    .click();
+  const alert = page.locator("#event-roster").getByRole("alert");
+  await expect(alert).toHaveText("Synthetic roster conflict");
+  await expect(alert).toBeInViewport();
+  expect(
+    (await db.foreverRaidSignup.findUniqueOrThrow({ where: { id: third.id } }))
+      .status,
+  ).toBe("accepted");
+});
+
 test("Organizers edit signup class/spec on desktop/mobile without rewriting profiles or roster slots", async ({
   page,
   context,
@@ -1683,7 +1797,7 @@ test("All seven event variants create, display and accept the right kind of sign
       page.getByLabel("Character ruleset", { exact: true }),
     ).toHaveValue("PvP");
     if (definition.combatRoles) {
-      await expect(page.getByLabel("Tanks", { exact: true })).toHaveValue(
+      await expect(page.getByLabel("Tank target", { exact: true })).toHaveValue(
         String(definition.roleCaps.tank),
       );
       await expect(page.getByLabel("Healers", { exact: true })).toHaveValue(
@@ -1693,7 +1807,7 @@ test("All seven event variants create, display and accept the right kind of sign
         String(definition.roleCaps.damage),
       );
     } else {
-      await expect(page.getByLabel("Tanks", { exact: true })).toHaveCount(0);
+      await expect(page.getByLabel("Tank target", { exact: true })).toHaveCount(0);
       await expect(page.getByLabel("Healers", { exact: true })).toHaveCount(0);
       await expect(page.getByLabel("Damage", { exact: true })).toHaveCount(0);
     }

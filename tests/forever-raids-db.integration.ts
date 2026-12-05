@@ -511,6 +511,89 @@ test("Private pilot PostgreSQL: concurrency, authorization, reserves and immutab
       },
     );
     await context.test(
+      "tank targets allow extra selections and edits without exceeding total capacity",
+      async () => {
+        const settings = {
+          ...input,
+          capacity: 3,
+          roleCaps: { tank: 1, healer: 1, damage: 1 },
+          admission: "open" as const,
+          catalogId: null,
+          reserveLimit: 0,
+          hardReserves: [],
+        };
+        const tankEventId = await service.create(members[0], {
+          ...settings,
+          requestKey: randomUUID(),
+        });
+        for (let index = 0; index < members.length; index += 1)
+          await service.signup(members[index], tankEventId, {
+            acknowledge: true,
+            characterId: characters[index].id,
+            specialization: "Fury",
+            role: "tank",
+          });
+        for (let index = 0; index < 3; index += 1) {
+          const current = await service.get(members[0], tankEventId);
+          const signup = current.signups.find(
+            (row) => row.character.name === characters[index].name,
+          )!;
+          await service.manage(members[0], tankEventId, {
+            action: "admit",
+            version: current.version,
+            signupId: signup.id,
+            status: "accepted",
+          });
+        }
+        let current = await service.get(members[0], tankEventId);
+        assert.equal(
+          current.signups.filter((row) => row.status === "accepted").length,
+          3,
+        );
+        const {
+          requestKey: _requestKey,
+          discordChannelId: _channel,
+          confirmDiscordPublication: _publication,
+          ...updatedSettings
+        } = settings;
+        assert.equal(_requestKey, input.requestKey);
+        assert.equal(_channel, null);
+        assert.equal(_publication, false);
+        await service.manage(members[0], tankEventId, {
+          action: "edit",
+          version: current.version,
+          settings: {
+            ...updatedSettings,
+            roleCaps: { tank: 0, healer: 1, damage: 1 },
+          },
+        });
+        current = await service.get(members[0], tankEventId);
+        assert.equal(current.roleCaps.tank, 0);
+        assert.equal(
+          current.signups.filter((row) => row.status === "accepted").length,
+          3,
+        );
+        const fourth = current.signups.find(
+          (row) => row.character.name === characters[3].name,
+        )!;
+        await assert.rejects(
+          service.manage(members[0], tankEventId, {
+            action: "admit",
+            version: current.version,
+            signupId: fourth.id,
+            status: "accepted",
+          }),
+          /No seat is available/,
+        );
+        assert.equal(
+          (await service.get(members[0], tankEventId)).signups.find(
+            (row) => row.id === fourth.id,
+          )?.status,
+          "registered",
+        );
+      },
+    );
+    await context.test(
       "organizer party layouts are atomic, versioned and pinned into v2 snapshots",
       async () => {
         const partyEventId = await service.create(members[0], {
