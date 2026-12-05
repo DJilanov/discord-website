@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { kfcApplicationId, kfcGuildId } from "../content/kfc-community";
+import { foreverOpeningRaids } from "../content/kfc-forever-opening-week";
 import { sameOverwrites } from "../lib/discord-channel-experience";
 import { managedSessions } from "../lib/kfc-raiding/sources";
 import type { PrismaClient } from "@prisma/client";
@@ -204,6 +205,33 @@ test("schedule descriptions already match Discord's edge-whitespace normalizatio
     for (const sources of [[], [session({ game })]])
       for (const embed of schedulePanel(game, sources, config, now, now).embeds)
         assert.equal(embed.description, embed.description?.trim());
+});
+
+test("the ninth opening-week raid is visible in both the schedule and weekly roundup", (): void => {
+  const sources = foreverOpeningRaids.map((raid): RaidSession =>
+    session({
+      key: raid.key,
+      title: raid.title,
+      startsAt: new Date(`${raid.localStart}+01:00`).toISOString(),
+      endsAt: new Date(
+        Date.parse(`${raid.localStart}+01:00`) + raid.durationMinutes * 60000,
+      ).toISOString(),
+    }),
+  );
+  const board = schedulePanel("forever", sources, config, now, now);
+  const weekly = weeklyRoundupPanel(
+    "forever",
+    sources,
+    config,
+    raidingStateSchema.parse({}),
+    marker,
+  );
+  for (const payload of [board, weekly]) {
+    const text = payload.embeds[0].description!;
+    assert.match(text, /Barrow Deeps · Daytime normal · DJ/);
+    assert.equal([...text.matchAll(/\]\(https:\/\/discord\.com\//g)].length, 9);
+    assert(text.length <= 4096);
+  }
 });
 
 test("long escaped titles and rosters fit Discord embed and button budgets", () => {

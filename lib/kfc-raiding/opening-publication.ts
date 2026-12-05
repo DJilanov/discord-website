@@ -5,6 +5,7 @@ import { kfcApplicationId, kfcGuildId } from "../../content/kfc-community";
 import {
   foreverRaidLootPolicy,
   openingRaidDescription,
+  openingRaidPace,
   type ForeverOpeningRaid,
 } from "../../content/kfc-forever-opening-week";
 import { auditCredentialsSchema, discordId } from "../discord-audit";
@@ -273,7 +274,7 @@ export async function publishOpeningRaid(
           guildId: kfcGuildId,
           threadId,
           policyUrl,
-          source: "owner-request-2026-10-31",
+          source: raid.authorizationRef ?? "owner-request-2026-10-31",
         },
       },
     });
@@ -289,7 +290,7 @@ export async function publishOpeningRaid(
     const native = managedNativeEventSchema.parse(
       await client.request(`/guilds/${kfcGuildId}/scheduled-events`, "POST", {
         name: raid.title.slice(0, 100),
-        description: `${raid.capacity} players · ${raid.pace}${raid.morning ? " morning raid" : ""} · Host ${raid.leader === "DJ" ? "Djilanov" : "Psyrogue"}${raid.assistant ? ` · Assistant ${raid.assistant}` : ""}.\n\nSign up with your character on the linked raid post. Interested is a reminder, not a confirmed raid seat.\n\nRaid rules: ${policyUrl}\nSoftres and named tank HRs will be published after patch datamining, before the raid.`,
+        description: `${raid.capacity} players · ${openingRaidPace(raid)} · Host ${raid.leader === "DJ" ? "Djilanov" : "Psyrogue"}${raid.assistant ? ` · Assistant ${raid.assistant}` : ""}.\n\nSign up with your character on the linked raid post. Interested is a reminder, not a confirmed raid seat.\n\nRaid rules: ${policyUrl}\nSoftres and named tank HRs will be published after patch datamining, before the raid.`,
         scheduled_start_time: event.startsAt,
         scheduled_end_time: event.endsAt,
         entity_type: 3,

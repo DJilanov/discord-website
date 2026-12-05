@@ -13,6 +13,7 @@ import {
   safeText,
   sessionDiscordUrl,
   upcomingSessions,
+  raidOverviewLimit,
 } from "./presentation";
 import { signupSummary } from "./signup-summary";
 import type { RaidingStore } from "./storage";
@@ -46,24 +47,34 @@ export function weeklyRoundupPanel(
   marker: string,
 ): MessagePayload {
   const target = config.spaces[game].schedule;
-  const lines = [
-    "**Planning your next raid?** Open a raid below, check its rules, then press **Sign up** and choose your character.",
-  ];
-  for (const session of sessions.slice(0, 8))
-    lines.push(
-      `**[${safeText(session.title, 65)}](${sessionDiscordUrl(session, state.posts)})**\n<t:${Math.floor(Date.parse(session.startsAt) / 1000)}:f> · ${signupSummary(session)}${session.host ? ` · Leader: ${safeText(session.host, 20)}` : ""}`,
-    );
-  if (sessions.length > 8)
-    lines.push(`${sessions.length - 8} more runs are in the live schedule.`);
-  lines.push(
-    "Times follow your Discord timezone. **Interested is a reminder, not a character signup.** The live signup has the latest roster and requirements.",
-  );
+  const intro =
+    "**Planning your next raid?** Open a raid below, check its rules, then press **Sign up** and choose your character.";
+  const outro =
+    "Times follow your Discord timezone. **Interested is a reminder, not a character signup.** The live signup has the latest roster and requirements.";
+  const visible = sessions.slice(0, raidOverviewLimit);
+  const render = (): string => {
+    const lines = [intro];
+    for (const session of visible)
+      lines.push(
+        `**[${safeText(session.title, 65)}](${sessionDiscordUrl(session, state.posts)})**\n<t:${Math.floor(Date.parse(session.startsAt) / 1000)}:f> · ${signupSummary(session)}${session.host ? ` · Leader: ${safeText(session.host, 20)}` : ""}`,
+      );
+    if (sessions.length > visible.length)
+      lines.push(
+        `${sessions.length - visible.length} more runs are in the live schedule.`,
+      );
+    return [...lines, outro].join("\n\n");
+  };
+  let description = render();
+  while (description.length > 4096 && visible.length > 1) {
+    visible.pop();
+    description = render();
+  }
   return {
     content: "",
     embeds: [
       {
         title: `${editionLabels[game]} · Raids coming up`,
-        description: lines.join("\n\n"),
+        description,
         color: game === "forever" ? 0xe7b65b : 0x78bd70,
         footer: { text: marker },
       },

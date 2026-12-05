@@ -10,6 +10,7 @@ export interface ForeverOpeningRaid {
   morning: boolean;
   assistant?: string;
   introduction: string;
+  authorizationRef?: string;
 }
 
 export const foreverOpeningRaids: readonly ForeverOpeningRaid[] = [
@@ -123,7 +124,36 @@ export const foreverOpeningRaids: readonly ForeverOpeningRaid[] = [
     introduction:
       "Evening Onyxia with Psyrogue and the KFC community. A scheduled 30-minute slot: be ready at the start, listen to the raid calls and update your signup if your plans change.",
   },
+  {
+    key: "2026-12-15-barrow-daytime",
+    title: "Barrow Deeps · Daytime normal · DJ",
+    raidName: "Barrow Deeps",
+    localStart: "2026-12-15T13:00",
+    durationMinutes: 120,
+    leader: "DJ",
+    assistant: "Vargos",
+    capacity: 10,
+    pace: "Normal",
+    morning: true,
+    authorizationRef: "owner-request-2026-12-05",
+    introduction:
+      "An extra daytime Barrow Deeps run following the high demand for the December 11 morning raid. Join DJ and Vargos for a steady, organized normal run, with clear calls and room to learn the encounters. Please sign up for this run separately.",
+  },
 ];
+
+export function selectOpeningRaids(
+  key?: string,
+): readonly ForeverOpeningRaid[] {
+  if (key === undefined) return foreverOpeningRaids;
+  const raid = foreverOpeningRaids.find((entry): boolean => entry.key === key);
+  if (!raid) throw new Error(`Unknown opening-week raid: ${key}`);
+  return [raid];
+}
+
+export function openingRaidPace(raid: ForeverOpeningRaid): string {
+  if (!raid.morning) return raid.pace;
+  return `${raid.pace}${Number(raid.localStart.slice(11, 13)) < 12 ? " morning" : " daytime"} raid`;
+}
 
 export const foreverRaidLootPolicy = {
   title: "KFC Forever · Raid & loot rules",
@@ -196,5 +226,5 @@ export function openingRaidDescription(
     ? "Level 60 with full pre-BiS, including all reputation epics that are BiS for your class/spec. Arrive repaired and fully prepared, use your consumables consistently, and join voice to hear the calls. Slacking or not consuming will not be tolerated. **Performance target: 95+ parses for every member.**"
     : "Be level 60, repaired and ready with suitable gear and basic consumables. Join voice to hear the calls.";
   const assistant = raid.assistant ? `Assistant: ${raid.assistant}.\n\n` : "";
-  return `KFC guild & community raid · Guild members have roster priority.\n\n${assistant}${raid.introduction}${joke}${pace}\n\n**Host:** ${raid.leader === "DJ" ? "Djilanov" : "Psyrogue"}.\n**Group:** ${raid.capacity} players · EU Alliance PvP · ${raid.pace}${raid.morning ? " morning raid" : ""}.\n\n**Preparation**\n${preparation} The posted finish is the planned end of the slot, not a guaranteed full clear.\n\n**Signups**\nOpen registration; the raid leader selects the final roster. KFC guild members have priority over PUGs. PUGs are welcome where places remain; regular raiders are encouraged to join KFC. Signing up is not a confirmed seat. Choose your real character/spec and use Tentative or Absent if plans change. Do not join overlapping lockouts you cannot attend.\n\n**Raid rules v1:** [Read the shared Forever raid policy](${policyUrl}).\nOne tank HR per run; BoEs and recipes reserved for guild raid preparation. Softres links, reserve allowances and named tank HRs will be published after patch datamining and before the raid.`;
+  return `KFC guild & community raid · Guild members have roster priority.\n\n${assistant}${raid.introduction}${joke}${pace}\n\n**Host:** ${raid.leader === "DJ" ? "Djilanov" : "Psyrogue"}.\n**Group:** ${raid.capacity} players · EU Alliance PvP · ${openingRaidPace(raid)}.\n\n**Preparation**\n${preparation} The posted finish is the planned end of the slot, not a guaranteed full clear.\n\n**Signups**\nOpen registration; the raid leader selects the final roster. KFC guild members have priority over PUGs. PUGs are welcome where places remain; regular raiders are encouraged to join KFC. Signing up is not a confirmed seat. Choose your real character/spec and use Tentative or Absent if plans change. Do not join overlapping lockouts you cannot attend.\n\n**Raid rules v1:** [Read the shared Forever raid policy](${policyUrl}).\nOne tank HR per run; BoEs and recipes reserved for guild raid preparation. Softres links, reserve allowances and named tank HRs will be published after patch datamining and before the raid.`;
 }

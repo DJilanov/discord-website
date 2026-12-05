@@ -10,6 +10,8 @@ import {
   type RaidingState,
 } from "./contracts";
 
+export const raidOverviewLimit = 10;
+
 export function checksum(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
@@ -102,7 +104,7 @@ export function schedulePanel(
     lines.push(
       "No confirmed raid dates are published yet. New runs will appear here.",
     );
-  const visible = raids.slice(0, 8);
+  const visible = raids.slice(0, raidOverviewLimit);
   const renderRaids = (): string => {
     const entries = [...lines];
     for (const [index, session] of visible.entries()) {

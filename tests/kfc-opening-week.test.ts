@@ -4,6 +4,8 @@ import {
   foreverOpeningRaids,
   foreverRaidLootPolicy,
   openingRaidDescription,
+  selectOpeningRaids,
+  openingRaidPace,
 } from "../content/kfc-forever-opening-week";
 import { raidPresets } from "../lib/raids/games";
 import { guildRaidRulesUrl } from "../lib/raids/loot-policy";
@@ -11,9 +13,9 @@ import { guildRaidRulesUrl } from "../lib/raids/loot-policy";
 const policyUrl =
   "https://discord.com/channels/1411533815356194968/1411570010534449173/1566000000000000999";
 
-test("Opening week has exactly the owner's eight unique slots and correct 10/20/40 capacities", (): void => {
-  assert.equal(foreverOpeningRaids.length, 8);
-  assert.equal(new Set(foreverOpeningRaids.map((raid) => raid.key)).size, 8);
+test("Opening week has the owner's nine unique slots and correct 10/20/40 capacities", (): void => {
+  assert.equal(foreverOpeningRaids.length, 9);
+  assert.equal(new Set(foreverOpeningRaids.map((raid) => raid.key)).size, 9);
   assert.deepEqual(
     foreverOpeningRaids.map((raid) => [
       raid.localStart,
@@ -29,6 +31,7 @@ test("Opening week has exactly the owner's eight unique slots and correct 10/20/
       ["2026-12-14T11:00", 40, "DJ"],
       ["2026-12-14T11:30", 20, "DJ"],
       ["2026-12-14T20:00", 40, "Psy"],
+      ["2026-12-15T13:00", 10, "DJ"],
     ],
   );
   for (const raid of foreverOpeningRaids)
@@ -39,7 +42,7 @@ test("Opening week has exactly the owner's eight unique slots and correct 10/20/
     );
   assert.equal(
     foreverOpeningRaids.filter((raid) => raid.assistant === "Vargos").length,
-    3,
+    4,
   );
   assert.ok(
     foreverOpeningRaids.every(
@@ -55,6 +58,29 @@ test("Opening week has exactly the owner's eight unique slots and correct 10/20/
       Object.values(preset.roleCaps).reduce((sum, count) => sum + count, 0),
       preset.capacity,
     );
+});
+test("The extra daytime run is selected alone and keeps its own normal-raid signup", (): void => {
+  const selected = selectOpeningRaids("2026-12-15-barrow-daytime");
+  assert.equal(selected.length, 1);
+  const raid = selected[0];
+  assert.equal(raid.localStart, "2026-12-15T13:00");
+  assert.equal(raid.durationMinutes, 120);
+  assert.equal(raid.assistant, "Vargos");
+  assert.equal(raid.authorizationRef, "owner-request-2026-12-05");
+  assert.equal(openingRaidPace(raid), "Normal daytime raid");
+  assert.match(
+    openingRaidDescription(raid, policyUrl),
+    /sign up for this run separately/,
+  );
+  assert.doesNotMatch(
+    openingRaidDescription(raid, policyUrl),
+    /Normal morning raid/,
+  );
+  assert.throws(
+    () => selectOpeningRaids("unknown-raid"),
+    /Unknown opening-week raid/,
+  );
+  assert.equal(selectOpeningRaids().length, 9);
 });
 test("Morning Hyjal starts at 11:30 ST after the 30-minute Onyxia slot", (): void => {
   for (const raid of foreverOpeningRaids)

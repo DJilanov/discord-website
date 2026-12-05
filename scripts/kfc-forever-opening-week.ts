@@ -2,7 +2,7 @@ import "./env";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import {
-  foreverOpeningRaids,
+  selectOpeningRaids,
   foreverRaidLootPolicy,
 } from "../content/kfc-forever-opening-week";
 import { db } from "../lib/db";
@@ -15,13 +15,16 @@ import { RaidingStore } from "../lib/kfc-raiding/storage";
 import { raidingClient } from "../lib/kfc-raiding/transport";
 
 async function main(): Promise<void> {
-  const { values } = parseArgs({ options: { apply: { type: "boolean" } } });
+  const { values } = parseArgs({
+    options: { apply: { type: "boolean" }, key: { type: "string" } },
+  });
+  const raids = selectOpeningRaids(values.key);
   if (!values.apply) {
     console.log(
       JSON.stringify(
         {
           timezone: "Europe/Berlin",
-          raids: foreverOpeningRaids,
+          raids,
           policy: foreverRaidLootPolicy,
           writes: 0,
         },
@@ -45,17 +48,14 @@ async function main(): Promise<void> {
       createNativeEvents: true,
     });
     const policy = await ensureOpeningPolicy(publication, store, token);
-    const organizers = {
-      DJ: await openingOrganizer("DJ", db, client),
-      Psy: await openingOrganizer("Psy", db, client),
-    };
     const results = [];
     // Discord lists newest-created posts first; publish the nearest session last.
-    for (const raid of [...foreverOpeningRaids].reverse()) {
+    for (const raid of [...raids].reverse()) {
+      const organizer = await openingOrganizer(raid.leader, db, client);
       const result = await publishOpeningRaid(
         raid,
         policy,
-        organizers[raid.leader],
+        organizer,
         db,
         config,
         publication,

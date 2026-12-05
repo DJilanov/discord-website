@@ -223,7 +223,7 @@ test("Schedule bounds overflow and escapes mentions", (): void => {
     session({ key: `managed:${index}`, title: "@everyone [raid]" }),
   );
   const text = schedulePanel("forever", entries, config(), now, now).embeds[0].description!;
-  assert.match(text, /7 more runs/);
+  assert.match(text, /5 more runs/);
   assert.doesNotMatch(text, /@everyone/);
   assert.ok(text.length < 4096);
 });
