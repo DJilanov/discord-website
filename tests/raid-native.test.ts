@@ -276,6 +276,73 @@ test("Availability controls and named lists keep unavailable people out of seats
   );
 });
 
+test("Availability review distinguishes an unsaved choice from a saved Absent response", (): void => {
+  const value = {
+    ...event,
+    signups: [{ ...signup(0, "registered"), isMine: true }],
+  };
+  for (const attendance of ["absent", "tentative"] as const) {
+    const prompt = renderNativePanel(
+      value,
+      [character],
+      {
+        id: randomUUID(),
+        revision: 1,
+        completed: false,
+        state: nativeStateSchema.parse({
+          mode: "signup",
+          characterId: character.id,
+          className: character.className,
+          specialization: character.specialization,
+          attendance,
+        }),
+      },
+      "https://example.test",
+    );
+    const label = attendance === "absent" ? "Absent" : "Tentative";
+    assert.equal(prompt.embeds[0].title, `Confirm ${label}`);
+    assert.match(prompt.embeds[0].description, /Not saved yet/);
+    assert(prompt.embeds[0].description.includes(`Confirm ${label}`));
+    assert.equal(value.signups[0].status, "registered");
+  }
+  const saved = panel("mine", {
+    ...event,
+    signups: [{ ...signup(0, "absent"), isMine: true }],
+  });
+  assert.match(
+    saved.embeds[0].description,
+    /This is saved; your name stays under Absent/,
+  );
+  assert.match(
+    saved.embeds[0].description,
+    /Withdraw, then Confirm withdrawal/,
+  );
+});
+
+test("Withdrawal review explicitly requires confirmation instead of claiming removal", (): void => {
+  const value = {
+    ...event,
+    signups: [{ ...signup(0, "absent"), isMine: true }],
+  };
+  const prompt = panel("leave", value);
+  assert.equal(prompt.embeds[0].title, "Confirm withdrawal");
+  assert.match(prompt.embeds[0].description, /Not withdrawn yet/);
+  assert.match(
+    prompt.embeds[0].description,
+    /Confirm withdrawal.*remove this signup/,
+  );
+  assert(
+    prompt.components.some((row) =>
+      row.components.some(
+        (control) =>
+          "label" in control &&
+          control.label === "Confirm withdrawal" &&
+          !control.disabled,
+      ),
+    ),
+  );
+});
+
 test("All class/spec emojis are application-owned, complete and distinct by class", () => {
   assert.equal(Object.keys(discordEmojis()).length, 36);
   for (const className of classes) {

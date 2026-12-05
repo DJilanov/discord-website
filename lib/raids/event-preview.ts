@@ -101,7 +101,7 @@ export function signupStatusExplanation(status: string | undefined): string {
     case "tentative":
       return "You're marked as maybe attending. No seat is held.";
     case "absent":
-      return "You're marked as unable to attend. No seat is held.";
+      return "You're marked as unable to attend. No seat is held. This is saved; your name stays under Absent for the leader. To remove the signup entirely, choose Withdraw, then Confirm withdrawal.";
     default:
       return "You are not signed up for this event. Use Sign up to join.";
   }

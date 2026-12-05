@@ -136,7 +136,9 @@ export function renderNativePanel(
     title =
       state.attendance === "joining"
         ? "Join event"
-        : `Respond ${signupStatusLabel(state.attendance)}`;
+        : `Confirm ${signupStatusLabel(state.attendance)}`;
+    if (state.attendance !== "joining")
+      description += `**Not saved yet.** Press **Confirm ${signupStatusLabel(state.attendance)}** below to save your response.\n\n`;
     const selected = characters.find(
       (character) => character.id === state.characterId,
     );
@@ -286,9 +288,9 @@ export function renderNativePanel(
       );
     }
   } else if (state.mode === "leave" && !draft.completed) {
-    title = "Withdraw signup?";
+    title = "Confirm withdrawal";
     description += mine
-      ? `${signupLine(mine)}\n\nThis releases your participation and removes its soft reserves. It does not delete your saved character.`
+      ? `${signupLine(mine)}\n\n**Not withdrawn yet.** Press **Confirm withdrawal** below to remove this signup. This releases your participation and removes its soft reserves. It does not delete your saved character.`
       : "You are not signed up.";
     components.push(
       row([
