@@ -139,9 +139,36 @@ model ForeverRaidEvent {
   audits              ForeverRaidAudit[]
   discordPost         ForeverRaidDiscordPost?
   discordMirrors      ForeverRaidDiscordMirror[]
+  result              ForeverRaidResult?
 
   @@unique([organizerId, requestKey])
   @@index([organizerId, startsAt])
+}
+
+model ForeverRaidResult {
+  eventId          String           @id
+  event            ForeverRaidEvent @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  draft            Json
+  published        Json?
+  version          Int              @default(1)
+  publishedVersion Int              @default(0)
+  deliveredVersion Int              @default(0)
+  publishedAt      DateTime?         @db.Timestamptz(3)
+  publishedBy      String?
+  requestKey       String?
+  requestHash      String?
+  status           String           @default("draft")
+  threadId         String?          @unique
+  archiveDone      Boolean          @default(false)
+  attempts         Int              @default(0)
+  lastError        String?
+  nextAttemptAt    DateTime         @default(now()) @db.Timestamptz(3)
+  leaseId          String?
+  leaseUntil       DateTime?        @db.Timestamptz(3)
+  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @db.Timestamptz(3)
+
+  @@index([status, nextAttemptAt])
 }
 
 model ForeverRaidDiscordPost {

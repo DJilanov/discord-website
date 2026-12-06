@@ -1493,6 +1493,8 @@ export function raidService(
         await assertMember(client, member);
         const event = await lockedEvent(client, id);
         authorize(event, member, true);
+        if (event.status === "finished")
+          throw new HttpError(409, "This raid is finished. Use its result panel to correct the outcome.");
         if (input.action === "lock" && event.status === "locked") return;
         if (event.version !== input.version)
           throw new HttpError(

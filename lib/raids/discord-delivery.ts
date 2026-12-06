@@ -313,6 +313,7 @@ export async function deliverRaidPosts(
   const now = new Date();
   const rows = await database.foreverRaidDiscordPost.findMany({
     where: {
+      event: { status: { not: "finished" } },
       guildId: settings.guildId,
       channelId: settings.channelId,
       origin: settings.origin,

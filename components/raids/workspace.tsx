@@ -78,6 +78,7 @@ import { EventRoster } from "./event-roster";
 import { RosterConfirmations } from "./roster-confirmations";
 import { EventChangeHistory } from "./change-history";
 import { SignupImport } from "./signup-import";
+import { RaidResultPanel } from "./result-panel";
 import {
   categoryItemIds,
   hardReserveCategoryLabels,
@@ -165,6 +166,7 @@ export function RaidList({
       (typeFilter === "all" || event.eventType === typeFilter) &&
       (filter === "all" ||
         (event.status !== "cancelled" &&
+          event.status !== "finished" &&
           new Date(event.endsAt).getTime() > now)),
   );
   return (
@@ -1613,10 +1615,11 @@ export function RaidDetail({
   const [noticeTarget, setNoticeTarget] = useState<"page" | "roster">("page");
   const [cancel, setCancel] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [finishing, setFinishing] = useState(event.status === "finished");
   const refreshStatus = useEventRefresh(
     event.id,
     event.version,
-    !editing && !busy,
+    !editing && !busy && !finishing,
   );
   const roster = summarizeEventRoster(
     event.signups,
@@ -1667,7 +1670,7 @@ export function RaidDetail({
     event.isOrganizer &&
     definition.combatRoles &&
     !event.locked &&
-    event.status !== "cancelled";
+    event.status !== "cancelled" && event.status !== "finished";
   async function mutate(
     body: unknown,
     confirmation: string,
@@ -1709,6 +1712,12 @@ export function RaidDetail({
         </Link>
         {event.isOrganizer && (
           <div className="raid-event-actions">
+            {event.eventType === "raid" && event.game === "forever" && (
+              <button className="button secondary" type="button" onClick={() => {
+                setFinishing(true);
+                requestAnimationFrame(() => document.getElementById("raid-result")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+              }}>{event.status === "finished" ? "View result" : "Finish raid"}</button>
+            )}
             {canBuildRoster && (
               <a className="button primary" href="#event-roster">
                 <Users size={16} />
@@ -2017,6 +2026,7 @@ export function RaidDetail({
               <Notice error={error} success={success} revealError />
             )}
           </section>
+          {event.isOrganizer && event.eventType === "raid" && event.game === "forever" && <RaidResultPanel event={event} open={finishing} onOpenChange={setFinishing} />}
           <RosterConfirmations event={event} initialNow={initialNow} />
           {event.isOrganizer && (
             <details
@@ -2089,7 +2099,7 @@ export function RaidDetail({
                     Download locked JSON
                   </a>
                 )}
-                {event.status !== "cancelled" && (
+                {event.status !== "cancelled" && event.status !== "finished" && (
                   <button
                     className="button danger"
                     disabled={busy}
@@ -2464,7 +2474,7 @@ export function RaidDetail({
         eventId={event.id}
         initial={history}
       />
-      <div className="raid-mobile-signup" aria-label="Event participation">
+      {!finishing && event.status !== "finished" && <div className="raid-mobile-signup" aria-label="Event participation">
         <div>
           <strong>
             {mine
@@ -2490,7 +2500,7 @@ export function RaidDetail({
             Signups closed
           </span>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

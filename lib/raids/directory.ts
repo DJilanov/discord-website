@@ -41,6 +41,7 @@ export async function approvedRaidEvents(
   const events = await database.foreverRaidEvent.findMany({
     where: {
       ...publication,
+      status: { in: ["open", "locked"] },
       ...(search
         ? {
             OR: [

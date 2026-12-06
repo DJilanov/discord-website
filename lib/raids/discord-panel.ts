@@ -167,10 +167,10 @@ export function discordEventPanel(
       value: discordText(event.assistantName, 80),
       inline: true,
     });
-  if (event.status === "cancelled" || event.status === "locked")
+  if (["cancelled", "locked", "finished"].includes(event.status))
     fields.push({
       name: "Event status",
-      value: event.status === "cancelled" ? "Cancelled" : "Roster locked",
+      value: event.status === "cancelled" ? "Cancelled" : event.status === "finished" ? "Finished" : "Roster locked",
       inline: false,
     });
   if (definition.combatRoles && !compactRoles) {

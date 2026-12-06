@@ -26,13 +26,13 @@ const s3 = process.env.S3_BUCKET
   : null;
 
 function localPath(key: string): string {
-  if (!/^[a-z0-9-]+\.(png|zip)$/.test(key))
+  if (!/^[a-z0-9-]+\.(png|webp|zip)$/.test(key))
     throw new HttpError(400, "Invalid storage identifier.");
   return path.join(storageRoot, key);
 }
 export async function storeBytes(
   bytes: Buffer,
-  extension: "png" | "zip",
+  extension: "png" | "webp" | "zip",
   mime: string,
 ): Promise<string> {
   const key = `${randomUUID()}.${extension}`;

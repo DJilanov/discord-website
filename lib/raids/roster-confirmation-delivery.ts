@@ -234,6 +234,7 @@ export async function deliverRosterNotification(
     });
     if (
       job.revision !== invitation.version ||
+      event.status === "finished" ||
       (job.kind !== "leader" && event.endsAt <= new Date()) ||
       (job.kind !== "update" &&
         job.kind !== "leader" &&

@@ -95,7 +95,7 @@ export async function publicEventSitemap(
   const publication = publicEventWhere();
   if (!publication) return [];
   return database.foreverRaidEvent.findMany({
-    where: { ...publication, endsAt: { gt: new Date() } },
+    where: { ...publication, status: { in: ["open", "locked"] }, endsAt: { gt: new Date() } },
     select: { id: true },
     orderBy: { startsAt: "asc" },
     take: 1000,

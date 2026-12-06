@@ -13,6 +13,7 @@ import { raidingClient } from "./transport";
 import { syncManagedNativeEvents } from "./native-events";
 import { managedThreadSchema, syncManagedThread } from "./managed-threads";
 import { syncForumSchedule } from "./forum-schedule";
+import { completeManagedRaidEvents } from "./completed-events";
 
 export async function syncKfcRaiding(
   database: Pick<PrismaClient, "foreverRaidEvent">,
@@ -224,6 +225,7 @@ export async function syncKfcRaiding(
         now,
         reads[2].value,
       );
+      await completeManagedRaidEvents(database, config);
       state.lastSuccessAt = now.toISOString();
       state.cachedSessions = sessions;
       await store.save(state);

@@ -517,6 +517,7 @@ export async function replyToRoster(
         !signup ||
         signup.status !== "accepted" ||
         event.status === "cancelled" ||
+        event.status === "finished" ||
         invitation.state === "revoked"
       )
         throw new HttpError(
@@ -685,6 +686,7 @@ export async function reconcileRosterInvitations(
   const activeEvents = await database.foreverRaidEvent.findMany({
     where: {
       endsAt: { gt: new Date() },
+      status: { not: "finished" },
       ...(options.eventId ? { id: options.eventId } : {}),
     },
     select: { id: true },

@@ -98,7 +98,9 @@ export async function managedSessions(
         startsAt: event.startsAt.toISOString(),
         endsAt: event.endsAt.toISOString(),
         status:
-          event.status === "cancelled"
+          event.status === "finished"
+            ? "finished"
+            : event.status === "cancelled"
             ? "cancelled"
             : event.status === "locked"
               ? "locked"

@@ -13,6 +13,7 @@ import { runRosterNotifications } from "../lib/raids/roster-confirmation-deliver
 import { runRosterAnnouncements } from "../lib/raids/roster-announcements";
 import { runNativeRaidWork } from "../lib/raids/native-worker";
 import { deliverRaidMirrors } from "../lib/raids/discord-mirrors";
+import { runRaidResults } from "../lib/raids/results-worker";
 
 async function main(): Promise<void> {
   const destinations = raidDiscordDestinations();
@@ -51,6 +52,7 @@ async function main(): Promise<void> {
     do {
       const communityPosts = await db.foreverRaidDiscordPost.findMany({
         where: {
+          event: { status: { not: "finished" } },
           visibility: "community",
           confirmedAt: { not: null },
           guildId: { in: raidDiscordGuildIds() },
@@ -107,6 +109,11 @@ async function main(): Promise<void> {
             : "Discord mirror delivery unavailable",
         );
         if (once) throw new Error("Discord mirror delivery could not run.");
+      }
+      try {
+        await runRaidResults(db);
+      } catch {
+        console.error("Raid history delivery unavailable; retrying next cycle.");
       }
       if (process.argv.includes("--once")) break;
       await new Promise<void>((resolve) => setTimeout(resolve, 5000));

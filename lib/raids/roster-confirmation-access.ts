@@ -22,6 +22,7 @@ export async function rosterAudienceRead(
     !member?.active ||
     invitation.state === "revoked" ||
     event.status === "cancelled" ||
+    event.status === "finished" ||
     !raidAudienceIncludes(event, actorId) ||
     !event.discordPost ||
     !raidDestinationForPost(event.discordPost) ||

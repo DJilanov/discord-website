@@ -31,6 +31,8 @@ export async function syncManagedThread(
   )
     throw new Error("Managed thread identity changed.");
   if (
+    session.status === "finished" ||
+    session.status === "cancelled" ||
     thread.thread_metadata.locked ||
     Date.parse(session.startsAt) <= now.getTime()
   )

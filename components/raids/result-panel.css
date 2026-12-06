@@ -1,0 +1,92 @@
+.raid-result {
+  border: 1px solid var(--border, #354047);
+  border-radius: 16px;
+  background: var(--panel, #151d23);
+  overflow: hidden;
+  margin: 1.25rem 0;
+}
+.raid-result-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+.raid-result-heading h2,
+.raid-result-status strong {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.raid-result-heading p {
+  margin: 0.4rem 0 0;
+  color: var(--muted, #a9b5bf);
+}
+.raid-result-body {
+  padding: 0 1.25rem 1.25rem;
+}
+.raid-result-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.raid-result-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 440px;
+  object-fit: contain;
+  background: #0b1115;
+  border-radius: 10px;
+  margin: 0.8rem 0;
+}
+.raid-result-consent {
+  display: flex !important;
+  align-items: flex-start;
+  gap: 0.7rem;
+  line-height: 1.5;
+}
+.raid-result-consent input {
+  width: auto !important;
+  flex: none;
+  margin-top: 0.3rem;
+}
+.raid-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-top: 1rem;
+}
+.raid-result-upload span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.raid-result-error {
+  color: #ffb4a9;
+}
+.raid-result-status {
+  border-left: 3px solid #82c5a1;
+  padding: 0.8rem 1rem;
+  margin-bottom: 1rem;
+  background: #82c5a10a;
+}
+.raid-result-recap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.raid-result-preview p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .raid-result-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .raid-result-fields {
+    grid-template-columns: 1fr;
+  }
+  .raid-result-actions .button {
+    width: 100%;
+  }
+}
