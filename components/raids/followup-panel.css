@@ -1,0 +1,77 @@
+.raid-followup {
+  scroll-margin-top: 140px;
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid var(--border, #354047);
+  border-radius: 12px;
+  background: var(--panel, #151d23);
+}
+.raid-followup > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.raid-followup h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.raid-followup p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.raid-followup-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 16px 0;
+}
+.raid-followup-fields label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.raid-followup-fields input {
+  min-width: 0;
+  width: 100%;
+}
+.raid-followup .raid-followup-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 16px 0;
+}
+.raid-followup .raid-followup-consent input {
+  width: auto;
+  flex: none;
+  margin-top: 3px;
+}
+.raid-followup-recipients {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.raid-followup-recipients li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.raid-followup-recipients span {
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .raid-followup > header {
+    flex-direction: column;
+  }
+  .raid-followup-fields {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isRosterInteraction, processRosterInteraction } from "./roster-confirmation-interactions";
+import { isFollowupInteraction } from "./followup-interactions";
+import { processFollowupInteraction } from "./followup-replies";
 import { invitationView, recordRosterChange } from "./roster-confirmations";
 import { rosterButtons, rosterReplyLabel } from "./roster-confirmation-ui";
 import { z } from "zod";
@@ -729,7 +731,9 @@ export async function runNativeRaidWork(
   if (!work) return 0;
   try {
     let response: NativeMessage;
-    if (isRosterInteraction(work.input)) {
+    if (isFollowupInteraction(work.input)) {
+      response = await processFollowupInteraction(work, database, transport.membership);
+    } else if (isRosterInteraction(work.input)) {
       response = await processRosterInteraction(work, database, transport.membership);
     } else {
     const input = nativeInputSchema.parse(work.input);

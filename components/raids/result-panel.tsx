@@ -12,6 +12,7 @@ import {
 import type { EventView } from "@/lib/raids/contracts";
 import { postRaid } from "./client-data";
 import "./result-panel.css";
+import { RaidFollowupPanel } from "./followup-panel";
 
 function localDate(value: string): string {
   const date = new Date(value);
@@ -170,6 +171,11 @@ export function RaidResultPanel({
       setData(next);
       setPreview(false);
       setConfirmed(false);
+      if (!retry && next.published?.outcome === "full_clear") {
+        const nextStep = new URL(window.location.href);
+        nextStep.hash = "raid-followup";
+        window.history.replaceState(window.history.state, "", nextStep);
+      }
       router.refresh();
     } catch (cause: unknown) {
       setError(errorText(cause));
@@ -231,6 +237,10 @@ export function RaidResultPanel({
               preview; publishing will be available after setup.
             </p>
           )}
+          {event.status === "finished" &&
+            data?.published?.outcome === "full_clear" && (
+              <RaidFollowupPanel event={event} />
+            )}
           {data?.published && (
             <div className="raid-result-status" role="status">
               <strong>

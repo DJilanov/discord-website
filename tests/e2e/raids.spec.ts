@@ -31,6 +31,10 @@ import { eventTypes, eventTypeDefinitions } from "../../lib/raids/event-types";
 import { raidHelperFixture } from "../fixtures/raid-helper";
 import { raidService } from "../../lib/raids/service";
 import { toolGroupCreatePath } from "../../lib/tool-group-draft";
+import { nextWeeklyRaidStart } from "../../lib/raids/time";
+import { resolveStart } from "../../lib/raids/policy";
+import { followupRequestSchema, type FollowupView } from "../../lib/raids/followup-contracts";
+import type { ResultView } from "../../lib/raids/results-contracts";
 
 test("tool plan prefill keeps native event creation and administrator-only channel choices", async ({
   page,
@@ -2389,6 +2393,105 @@ test("Repeated roster drags between populated parties save without crashing Reac
   expect(await bench.locator(".raid-roster-identity > div").evaluate((node) => node.getBoundingClientRect().width)).toBeGreaterThan(220);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await bench.screenshot({ path: "artifacts/roster-cards-bench-mobile.png" });
+  expect(errors).toEqual([]);
+});
+
+test("Finishing a raid offers next week's date and a clear invitation flow", async ({ page, context }) => {
+  test.setTimeout(120000);
+  const baseline = {
+    requestKey: randomUUID(), requestHash: "a".repeat(64), organizerId: memberIds[0], audience: discordIds,
+    game: "forever", eventType: "raid", title: "Synthetic weekly raid", raidName: "Barrow Deeps",
+    region: "EU", faction: "Alliance", ruleset: "PvP", description: "Synthetic next-run browser fixture",
+    leaderName: "DJ", assistantName: "Psy", capacity: 10, roleCaps: { tank: 2, healer: 2, damage: 6 },
+    admission: "open", reserveLimit: 0, allowDuplicates: false, hardReserves: [],
+  };
+  const source = await db.foreverRaidEvent.create({ data: {
+    ...baseline, startsAt: new Date(Date.now() - 7200000), endsAt: new Date(),
+    signupClosesAt: new Date(Date.now() - 8100000), reservesCloseAt: new Date(Date.now() - 9000000),
+  } });
+  let result: ResultView = {
+    version: 0, eventVersion: source.version, draft: null, published: null, status: "draft",
+    publishedVersion: 0, deliveredVersion: 0, discordUrl: null, archiveDone: false, configured: true,
+  };
+  const fields = { outcome: "full_clear" as const, completedAt: new Date().toISOString(), finalBoss: "Final guardian", recap: "Clean synthetic run", logsUrl: "", hasScreenshot: true };
+  const picture = await readFile("public/images/wow-forever-logo.png");
+  await page.route(`**/api/raids/${source.id}/result/image**`, (route) => route.fulfill({ contentType: "image/png", body: picture }));
+  await page.route(`**/api/raids/${source.id}/result`, async (route): Promise<void> => {
+    if (route.request().method() === "POST") {
+      if (route.request().headers()["content-type"]?.includes("application/json")) {
+        const event = await db.foreverRaidEvent.update({ where: { id: source.id }, data: { status: "finished", version: { increment: 1 } } });
+        result = { ...result, version: 2, eventVersion: event.version, published: fields, publishedVersion: 2, deliveredVersion: 2, status: "sent", archiveDone: true };
+      } else result = { ...result, version: 1, draft: fields };
+    }
+    await route.fulfill({ json: result });
+  });
+  const defaultStart = nextWeeklyRaidStart(source.startsAt.toISOString(), source.region);
+  let followup: FollowupView = { available: true, defaultLocalStart: defaultStart, eligiblePlayers: 3, run: null };
+  let failedReads = 1;
+  let submissions = 0;
+  await page.route(`**/api/raids/${source.id}/followup`, async (route): Promise<void> => {
+    if (route.request().method() === "GET" && failedReads-- > 0) {
+      await route.fulfill({ status: 503, json: { error: "Synthetic next-run status outage" } });
+      return;
+    }
+    if (route.request().method() === "POST") {
+      const body = z.object({ operation: z.literal("create"), input: followupRequestSchema }).parse(route.request().postDataJSON());
+      submissions++;
+      expect(body.input.sourceVersion).toBe(result.eventVersion);
+      expect(body.input.confirmInvites).toBe(true);
+      const startsAt = resolveStart(body.input.localStart, "EU");
+      const target = await db.foreverRaidEvent.create({ data: {
+        ...baseline, requestKey: randomUUID(), title: body.input.title, startsAt,
+        endsAt: new Date(startsAt.getTime() + 7200000),
+        signupClosesAt: new Date(startsAt.getTime() - 900000), reservesCloseAt: new Date(startsAt.getTime() - 1800000),
+      } });
+      followup = { ...followup, run: {
+        id: randomUUID(), eventId: target.id, title: body.input.title, localStart: body.input.localStart, publication: "sent",
+        recipients: [
+          { id: randomUUID(), name: "Weekly Tank", state: "pending", delivery: "sent" },
+          { id: randomUUID(), name: "Weekly Healer", state: "signed_up", delivery: "sent" },
+          { id: randomUUID(), name: "Weekly Damage", state: "pending", delivery: "skipped" },
+        ],
+      } };
+    }
+    await route.fulfill({ json: followup });
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await signIn(context);
+  await page.goto(`/raids/${source.id}`);
+  const resultPanel = page.locator(".raid-result");
+  await resultPanel.getByRole("button", { name: "Finish raid", exact: true }).click();
+  await resultPanel.getByLabel(/^Final boss/).fill("Final guardian");
+  await resultPanel.locator('input[type="file"]').setInputFiles({ name: "synthetic-result.png", mimeType: "image/png", buffer: picture });
+  await resultPanel.getByRole("button", { name: "Preview result", exact: true }).click();
+  await resultPanel.getByRole("checkbox", { name: /^I confirm the final boss was killed/ }).check();
+  await resultPanel.getByRole("button", { name: "Publish clear & finish raid", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/raids/${source.id}#raid-followup$`));
+  await expect(page.getByText("Synthetic next-run status outage")).toBeVisible();
+  await page.getByRole("button", { name: "Reload status", exact: true }).click();
+  const panel = page.locator("#raid-followup");
+  await expect(panel.getByRole("heading", { name: "Run it again next week?" })).toBeInViewport();
+  const date = panel.getByLabel(/Date and time/);
+  await expect(date).toHaveValue(defaultStart);
+  const post = panel.getByRole("button", { name: "Post raid & invite roster", exact: true });
+  await expect(post).toBeDisabled();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await panel.screenshot({ path: `artifacts/raid-followup-form-${width}.png` });
+  }
+  await panel.getByLabel("Raid title", { exact: true }).fill("Next weekly semi-hardcore raid");
+  await date.fill(`${defaultStart.slice(0, 10)}T20:00`);
+  await panel.getByRole("checkbox", { name: /Post this raid and invite 3 previous raiders/ }).check();
+  await post.click();
+  await expect(panel.getByText("Next run scheduled.", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Signed up", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Private invitations disabled", { exact: true })).toBeVisible();
+  expect(submissions).toBe(1);
+  await panel.screenshot({ path: "artifacts/raid-followup-status-mobile.png" });
+  await panel.getByRole("link", { name: "Open next raid", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Next weekly semi-hardcore raid");
   expect(errors).toEqual([]);
 });
 

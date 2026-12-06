@@ -54,6 +54,7 @@ async function main(): Promise<void> {
       "038_raid_leadership",
       "039_raid_roster_confirmations",
       "040_raid_results",
+      "041_raid_followups",
     ]) {
       const sql = await readFile(`prisma/migrations/${id}.sql`, "utf8");
       const checksum = createHash("sha256").update(sql).digest("hex");

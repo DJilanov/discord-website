@@ -14,3 +14,11 @@ export function localRaidStart(iso: string, region: string): string {
     .toPlainDateTime()
     .toString({ smallestUnit: "minute" });
 }
+
+export function nextWeeklyRaidStart(startsAt: string, region: string): string {
+  return Temporal.Instant.from(startsAt)
+    .toZonedDateTimeISO(regionZone(region))
+    .add({ weeks: 1 })
+    .toPlainDateTime()
+    .toString({ smallestUnit: "minute" });
+}

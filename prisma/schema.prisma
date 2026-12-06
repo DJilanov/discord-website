@@ -906,3 +906,50 @@ model ForeverRaidRosterAmendment {
 
   @@unique([eventId, revision])
 }
+
+model ForeverRaidFollowup {
+  id                       String    @id @default(uuid())
+  sourceEventId            String    @unique
+  targetEventId            String?   @unique
+  actorId                  String
+  requestHash              String
+  input                    Json
+  publicationStatus        String    @default("pending")
+  publicationAttempts      Int       @default(0)
+  publicationError         String?
+  publicationNextAttemptAt DateTime  @default(now()) @db.Timestamptz(3)
+  publicationLeaseId        String?
+  publicationLeaseUntil    DateTime? @db.Timestamptz(3)
+  threadId                 String?   @unique
+  createdAt                DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([publicationStatus, publicationNextAttemptAt])
+}
+
+model ForeverRaidFollowupInvitation {
+  id               String    @id @default(uuid())
+  followupId       String
+  memberId         String
+  discordId        String
+  characterId      String
+  character        Json
+  role             String
+  state            String    @default("pending")
+  deliveryStatus   String    @default("pending")
+  nonce            String    @unique
+  termsHash        String?
+  channelId        String?
+  messageId        String?
+  attempts         Int       @default(0)
+  nextAttemptAt    DateTime  @default(now()) @db.Timestamptz(3)
+  leaseId          String?
+  leaseUntil       DateTime? @db.Timestamptz(3)
+  lastError        String?
+  repliedAt        DateTime? @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([followupId, memberId])
+  @@index([deliveryStatus, nextAttemptAt])
+}

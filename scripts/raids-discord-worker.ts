@@ -14,6 +14,8 @@ import { runRosterAnnouncements } from "../lib/raids/roster-announcements";
 import { runNativeRaidWork } from "../lib/raids/native-worker";
 import { deliverRaidMirrors } from "../lib/raids/discord-mirrors";
 import { runRaidResults } from "../lib/raids/results-worker";
+import { runRaidFollowupInvitations } from "../lib/raids/followup-delivery";
+import { publishRaidFollowup } from "../lib/raids/followup-publication";
 import { maintainRaidForumOrder } from "../lib/kfc-raiding/forum-order-worker";
 
 async function main(): Promise<void> {
@@ -51,6 +53,13 @@ async function main(): Promise<void> {
   });
   try {
     do {
+      try {
+        await publishRaidFollowup(db);
+      } catch {
+        console.error(
+          "Next-raid publication unavailable; retrying next cycle.",
+        );
+      }
       const communityPosts = await db.foreverRaidDiscordPost.findMany({
         where: {
           event: { status: { not: "finished" } },
@@ -114,12 +123,23 @@ async function main(): Promise<void> {
       try {
         await runRaidResults(db);
       } catch {
-        console.error("Raid history delivery unavailable; retrying next cycle.");
+        console.error(
+          "Raid history delivery unavailable; retrying next cycle.",
+        );
+      }
+      try {
+        await runRaidFollowupInvitations(db);
+      } catch {
+        console.error(
+          "Next-raid invitation queue unavailable; retrying next cycle.",
+        );
       }
       try {
         await maintainRaidForumOrder(db);
       } catch {
-        console.error("Raid forum ordering needs review; retrying safe maintenance next cycle.");
+        console.error(
+          "Raid forum ordering needs review; retrying safe maintenance next cycle.",
+        );
       }
       if (process.argv.includes("--once")) break;
       await new Promise<void>((resolve) => setTimeout(resolve, 5000));

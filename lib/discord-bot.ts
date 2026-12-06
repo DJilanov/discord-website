@@ -11,6 +11,7 @@ import { webBridgeStore } from "@/lib/discord-bridge/web-store";
 import { BridgeError } from "@/lib/discord-bridge/store";
 import { ephemeral } from "@/lib/discord-bridge/commands";
 import { isRosterInteraction, rosterInteraction } from "@/lib/raids/roster-confirmation-interactions";
+import { isFollowupInteraction, followupInteraction } from "@/lib/raids/followup-interactions";
 import { isRaidInteraction, raidInteraction } from "@/lib/raids/interactions";
 import {
   isNativeRaidInteraction,
@@ -72,6 +73,14 @@ const interactionSchema = z.object({
     .optional(),
 });
 export async function handleInteraction(raw: unknown): Promise<object> {
+  if (isFollowupInteraction(raw)) {
+    try { return await followupInteraction(raw); }
+    catch (error) {
+      if (error instanceof HttpError) return ephemeral(error.message);
+      if (error instanceof z.ZodError) return ephemeral("Invalid next-raid invitation. Use the original private message.");
+      throw error;
+    }
+  }
   if (isRosterInteraction(raw)) {
     try { return await rosterInteraction(raw); }
     catch (error) {
