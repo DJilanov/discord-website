@@ -11,6 +11,7 @@ import {
 import {
   alertGuide,
   forumGuide,
+  raidForumGuideTitle,
   helpTags,
   raidTags,
   raidingLayout,
@@ -252,7 +253,7 @@ async function main(): Promise<void> {
       `/channels/${channelId}/${forum ? "threads" : "messages"}`,
       forum
         ? {
-            name: "Read first · How to join a raid",
+            name: raidForumGuideTitle,
             auto_archive_duration: 10080,
             message: payload,
           }

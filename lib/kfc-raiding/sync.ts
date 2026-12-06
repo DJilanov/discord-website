@@ -12,6 +12,7 @@ import { RaidingStore } from "./storage";
 import { raidingClient } from "./transport";
 import { syncManagedNativeEvents } from "./native-events";
 import { managedThreadSchema, syncManagedThread } from "./managed-threads";
+import { syncForumSchedule } from "./forum-schedule";
 
 export async function syncKfcRaiding(
   database: Pick<PrismaClient, "foreverRaidEvent">,
@@ -187,6 +188,21 @@ export async function syncKfcRaiding(
           store,
           client,
         );
+        try {
+          await syncForumSchedule(
+            game, sessions, config, state, store, client, now, verified,
+          );
+        } catch (error: unknown) {
+          problems.push(`forum-schedule:${game}`);
+          await store.journal({
+            operation: "forum-schedule-held",
+            game,
+            reason:
+              error instanceof Error
+                ? error.message
+                : "Unknown forum schedule failure",
+          });
+        }
         await syncAlertSubscriptions(game, config, state, store, client);
       }
       await updateOwnedMessage(
@@ -213,7 +229,7 @@ export async function syncKfcRaiding(
       await store.save(state);
       if (problems.length)
         console.error(
-          `Held ${problems.length} raid post(s); schedule links remain available. Inspect the private raiding journal.`,
+          `Held ${problems.length} raid post(s) or forum schedule(s); schedule links remain available. Inspect the private raiding journal.`,
         );
     } catch (error: unknown) {
       if (apply && state.lastSuccessAt) {
@@ -236,6 +252,10 @@ export async function syncKfcRaiding(
               state,
               store,
               client,
+            );
+            await syncForumSchedule(
+              game, state.cachedSessions, config, state, store, client,
+              now, new Date(state.lastSuccessAt), true,
             );
           } catch (staleError: unknown) {
             await store.journal({

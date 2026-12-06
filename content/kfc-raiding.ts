@@ -57,7 +57,10 @@ export const raidScheduleTopic =
   "Upcoming raids — open a raid, press Sign up, choose your character. Times inside each post follow your Discord timezone. Optional reminders are in the pinned schedule.";
 
 export const raidForumTopic =
-  "Find your raid → open its post → press Sign up → choose your character. Read the local start time, preparation and loot rules first. Signed up means awaiting roster selection; Confirmed means a place. Keep raid questions in that post. For Raid-Helper runs, use the linked original signup.";
+  "Upcoming raids, closest first: open the pinned Upcoming raids post. Choose a raid → open its post → Sign up → choose your character. Check the local time, preparation and loot rules. Signed up means awaiting selection; Confirmed means a place. Keep questions in the raid's replies. Raid-Helper runs use their linked original signup.";
+
+export const raidForumGuideTitle =
+  "Upcoming raids · Closest first · How to sign up";
 
 export function forumGuide(game: Edition): MessagePayload {
   return {
