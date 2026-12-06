@@ -98,13 +98,11 @@ export function forumOrderDiscord(
       });
       const forum = schema.parse(await call(`/channels/${forumId}`));
       if (forum.default_sort_order !== 0) {
-        schema
-          .extend({ default_sort_order: z.literal(0) })
-          .parse(
-            await call(`/channels/${forumId}`, "PATCH", {
-              default_sort_order: 0,
-            }),
-          );
+        schema.extend({ default_sort_order: z.literal(0) }).parse(
+          await call(`/channels/${forumId}`, "PATCH", {
+            default_sort_order: 0,
+          }),
+        );
       }
     },
     async reopen(id): Promise<OrderThread> {
@@ -166,7 +164,7 @@ export function forumOrderDiscord(
       if (
         actual.channel_id !== id ||
         actual.content !== message.content ||
-        String(actual.nonce ?? "") !== message.nonce
+        (actual.nonce !== undefined && String(actual.nonce) !== message.nonce)
       )
         throw new Error(
           "The previous ordering note changed; it will not be removed.",

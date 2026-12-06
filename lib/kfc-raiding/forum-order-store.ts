@@ -19,6 +19,7 @@ export const forumOrderStateSchema = z.object({
         phase: z.enum(["creating", "sent", "held"]),
         nonce: z.string(),
         content: z.string(),
+        startsAt: z.string().datetime().optional(),
         id: discordId.optional(),
         previous: anchorSchema.optional(),
       }),

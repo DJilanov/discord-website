@@ -54,6 +54,11 @@ export async function maintainRaidForumOrder(
       where: {
         game: "forever",
         eventType: "raid",
+        NOT: {
+          result: {
+            is: { published: { path: ["outcome"], equals: "full_clear" } },
+          },
+        },
         discordPost: {
           is: {
             guildId: kfcGuildId,
@@ -119,8 +124,11 @@ export async function maintainRaidForumOrder(
         const matches = (await transport.recent(card.threadId)).filter(
           (message) =>
             message.channel_id === card.threadId &&
-            String(message.nonce ?? "") === note.nonce &&
-            message.content === note.content,
+            message.content === note.content &&
+            message.id !== note.previous?.id &&
+            (message.nonce !== undefined
+              ? String(message.nonce) === note.nonce
+              : /\n\*Schedule refreshed <t:\d+:f>\.\*$/.test(note.content)),
         );
         if (matches.length !== 1) {
           note.phase = "held";
@@ -148,7 +156,7 @@ export async function maintainRaidForumOrder(
     let prefix = forumOrderRepair(cards).length;
     for (const [index, card] of expected.entries()) {
       const note = state.notes[card.threadId];
-      if (note && note.content !== forumOrderNote(card))
+      if (note && note.startsAt !== card.startsAt.toISOString())
         prefix = Math.max(prefix, index + 1);
     }
     if (!prefix || now.getTime() - state.lastRepairAt < 30000) return 0;
@@ -164,7 +172,8 @@ export async function maintainRaidForumOrder(
       const note = {
         phase: "creating" as const,
         nonce: randomUUID().replaceAll("-", "").slice(0, 24),
-        content: forumOrderNote(card),
+        content: `${forumOrderNote(card)}\n*Schedule refreshed <t:${Math.floor(now.getTime() / 1000)}:f>.*`,
+        startsAt: card.startsAt.toISOString(),
         ...(old?.id
           ? { previous: { id: old.id, nonce: old.nonce, content: old.content } }
           : {}),

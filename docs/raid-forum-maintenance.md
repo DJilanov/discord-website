@@ -37,14 +37,15 @@ runs maintenance after result delivery, using the existing Passed raids binding.
 State and receipts live in `.data/raid-forum-maintenance` under the raid worker's
 existing durable data root; do not replace that root during deployment.
 
-Each note's nonce and content are saved and synced before sending. If a response
-is lost, the next cycle searches the latest bot-owned messages for that exact
-receipt. Ambiguous or missing matches hold for operator review rather than
+Each note's nonce and timestamped content are saved and synced before sending.
+Discord can omit nonces on subsequent reads. If a response is lost, the next
+cycle matches its unique timestamped content and bot ownership, checking the
+nonce too when available and excluding the previous known note. Ambiguous or missing matches hold for operator review rather than
 creating duplicates. Inspect `state.json` and the private operation journal,
 verify the remote outcome, and reconcile the existing receipt. Do not clear an
 uncertain receipt just to force another post. Definite HTTP rejections remain
 retryable. Deleting an earlier ordering note rechecks its author, content and
-nonce; edited notes and foreign messages are preserved.
+nonce when returned by Discord; edited notes and foreign messages are preserved.
 
 ## Checks
 

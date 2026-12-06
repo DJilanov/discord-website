@@ -37,6 +37,7 @@ test("Discord ordering writes are silent and reject foreign threads, pinned guid
   process.env.KFCBOT_TOKEN = "synthetic-ordering-test";
   try {
     let foreign = true,
+      modified = true,
       pinned = false,
       writes = 0;
     const transport = forumOrderDiscord(
@@ -57,8 +58,7 @@ test("Discord ordering writes are silent and reject foreign threads, pinned guid
             id: id(9),
             channel_id: id(1),
             author: { id: config.applicationId, bot: true },
-            content: "Changed by a moderator",
-            nonce: "old",
+            content: modified ? "Changed by a moderator" : "Original note",
           });
         if (init?.method === "POST") {
           const body = JSON.parse(String(init.body));
@@ -94,6 +94,17 @@ test("Discord ordering writes are silent and reject foreign threads, pinned guid
     assert.equal(writes, 0);
     await transport.post(id(1), "note", "Schedule");
     assert.equal(writes, 1);
+    modified = false;
+    await transport.remove(id(1), {
+      id: id(9),
+      nonce: "old",
+      content: "Original note",
+    });
+    assert.equal(
+      writes,
+      2,
+      "Discord can omit a nonce when returning an owned message",
+    );
   } finally {
     if (previous === undefined) delete process.env.KFCBOT_TOKEN;
     else process.env.KFCBOT_TOKEN = previous;
@@ -254,7 +265,7 @@ test("repairs actual cards, remains quiet when sorted, and rotates only its own 
   assert.deepEqual(f.stats(), { posts: 4, deletions: 2, reopens: 0 });
   assert.equal(f.messages.length, 2);
 });
-test("recovers a lost create response without sending a duplicate and preserves newer activity", async (context) => {
+test("recovers a lost create response even when Discord omits the nonce on subsequent reads", async (context) => {
   const f = await fixture(context);
   f.lose();
   await assert.rejects(
@@ -262,6 +273,7 @@ test("recovers a lost create response without sending a duplicate and preserves 
     /lost create/,
   );
   assert.equal(f.stats().posts, 1);
+  delete f.messages[0].nonce;
   await maintainRaidForumOrder(undefined, {
     ...f.options,
     now: new Date(now.getTime() + 60000),
