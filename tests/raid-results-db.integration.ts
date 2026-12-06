@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { Pool } from "pg";
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import {
   getRaidResult,
@@ -18,6 +18,8 @@ import { clearSummary } from "../lib/raids/results-presentation";
 import type { ResultTransport } from "../lib/raids/results-discord";
 import { completeManagedRaidEvents } from "../lib/kfc-raiding/completed-events";
 import { raidingConfigSchema } from "../lib/kfc-raiding/contracts";
+import { managedSessions } from "../lib/kfc-raiding/sources";
+import { upcomingSessions } from "../lib/kfc-raiding/presentation";
 
 test("Raid results PostgreSQL: authorization, atomic finishing, retry recovery and corrections", async (context) => {
   const url = new URL(process.env.DATABASE_URL || "postgresql://invalid");
@@ -254,6 +256,7 @@ test("Raid results PostgreSQL: authorization, atomic finishing, retry recovery a
     let posts = 0,
       edits = 0,
       archives = 0,
+      restores = 0,
       lost = true;
     const threadId = "1579000000000000020";
     const transport: ResultTransport = {
@@ -268,8 +271,15 @@ test("Raid results PostgreSQL: authorization, atomic finishing, retry recovery a
         }
         return threadId;
       },
-      archive: async (): Promise<void> => {
-        archives++;
+      archive: async (
+        _id,
+        _channel,
+        _message,
+        _panel,
+        completed = true,
+      ): Promise<void> => {
+        if (completed) archives++;
+        else restores++;
       },
       summary: async (): Promise<void> => {},
     };
@@ -339,6 +349,24 @@ test("Raid results PostgreSQL: authorization, atomic finishing, retry recovery a
         const rows = await database.foreverRaidResult.findMany();
         assert.equal(clearSummary(rows).total, 0);
         assert.equal(
+          (
+            await database.foreverRaidEvent.findUniqueOrThrow({
+              where: { id: event.id },
+            })
+          ).status,
+          "locked",
+        );
+        assert.equal(
+          (await getRaidResult(owner, event.id, database, config)).archiveDone,
+          false,
+        );
+        assert.equal(restores, 1);
+        assert.equal(
+          archives,
+          1,
+          "A partial report must not archive the signup",
+        );
+        assert.equal(
           await database.foreverRaidAudit.count({
             where: { eventId: event.id, action: "result_published" },
           }),
@@ -347,8 +375,137 @@ test("Raid results PostgreSQL: authorization, atomic finishing, retry recovery a
       },
     );
     await context.test(
+      "an expired raid with no clear remains listed; a first partial report never archives it",
+      async () => {
+        const base = await database.foreverRaidEvent.findUniqueOrThrow({
+          where: { id: event.id },
+        });
+        const oldStart = new Date(Date.now() - 20 * 86400000);
+        const pending = await database.foreverRaidEvent.create({
+          data: {
+            ...base,
+            id: randomUUID().replaceAll("-", ""),
+            requestKey: randomUUID(),
+            status: "open",
+            version: 1,
+            roleCaps: { tank: 2, healer: 2, damage: 6 },
+            reserveLimits: Prisma.DbNull,
+            startsAt: oldStart,
+            endsAt: new Date(oldStart.getTime() + 7200000),
+            signupClosesAt: new Date(oldStart.getTime() - 3600000),
+            reservesCloseAt: new Date(oldStart.getTime() - 3600000),
+            discordPost: {
+              create: {
+                guildId: config.guildId,
+                channelId: "1579000000000000041",
+                messageId: "1579000000000000041",
+                origin: "https://www.wowforeverdiscord.online",
+                visibility: "community",
+                approvedAt: new Date(),
+                approvedBy: owner.discordId,
+                confirmedAt: new Date(),
+                desiredVersion: 1,
+                deliveredVersion: 1,
+                status: "sent",
+              },
+            },
+          },
+        });
+        const space = {
+          categoryId: config.sourceForumId,
+          forumId: config.sourceForumId,
+          forumGuideId: config.summaryThreadId,
+          chatId: config.sourceForumId,
+          alertRoleId: config.sourceForumId,
+          schedule: {
+            channelId: config.sourceForumId,
+            messageId: config.sourceForumId,
+          },
+          alerts: {
+            channelId: config.sourceForumId,
+            messageId: config.sourceForumId,
+          },
+          tags: {},
+        };
+        const calendar = raidingConfigSchema.parse({
+          version: 1,
+          guildId: config.guildId,
+          applicationId: config.applicationId,
+          hub: space.schedule,
+          spaces: { forever: space, tbc: space },
+        });
+        assert(
+          (await managedSessions(database, calendar, new Date())).some(
+            (row) => row.key === `managed:${pending.id}`,
+          ),
+        );
+        let progress = await saveRaidResult(
+          owner,
+          pending.id,
+          {
+            ...input,
+            outcome: "partial",
+            finalBoss: "",
+            eventVersion: 1,
+            resultVersion: 0,
+          },
+          undefined,
+          database,
+          config,
+        );
+        progress = await publishRaidResult(
+          owner,
+          pending.id,
+          {
+            ...publication,
+            eventVersion: progress.eventVersion,
+            resultVersion: progress.version,
+            requestKey: randomUUID(),
+          },
+          database,
+          config,
+        );
+        assert.equal(
+          (
+            await database.foreverRaidEvent.findUniqueOrThrow({
+              where: { id: pending.id },
+            })
+          ).status,
+          "open",
+        );
+        await runRaidResults(
+          database,
+          {
+            ...transport,
+            publish: async () => {
+              throw new Error(
+                "A first partial result cannot create a clear card",
+              );
+            },
+            archive: async () => {
+              throw new Error("A partial result cannot archive the signup");
+            },
+          },
+          config,
+        );
+        progress = await getRaidResult(owner, pending.id, database, config);
+        assert.equal(progress.status, "sent");
+        assert.equal(progress.archiveDone, false);
+        const sessions = await managedSessions(database, calendar, new Date());
+        assert(
+          upcomingSessions(sessions, "forever", new Date(), 60, true).some(
+            (row) => row.key === `managed:${pending.id}`,
+          ),
+        );
+      },
+    );
+    await context.test(
       "missing receipts on an uncertain create hold for review instead of duplicating",
       async () => {
+        await database.foreverRaidEvent.update({
+          where: { id: event.id },
+          data: { status: "finished" },
+        });
         await database.foreverRaidResult.update({
           where: { eventId: event.id },
           data: {

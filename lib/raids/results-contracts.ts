@@ -47,6 +47,14 @@ export const resultSnapshotSchema = resultDraftSchema.extend({
   }),
 });
 export type ResultSnapshot = z.infer<typeof resultSnapshotSchema>;
+export function hasConfirmedRaidClear(raw: unknown): boolean {
+  const parsed = resultSnapshotSchema.safeParse(raw);
+  return (
+    parsed.success &&
+    parsed.data.outcome === "full_clear" &&
+    Boolean(parsed.data.image && parsed.data.finalBoss)
+  );
+}
 export const saveResultSchema = resultFieldsSchema
   .extend({
     eventVersion: z.number().int().positive(),

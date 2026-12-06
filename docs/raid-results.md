@@ -15,18 +15,20 @@ images require organizer authentication. Published proof is served from our own
 storage for Discord; previews never publish a result or finish an event. A
 screenshot's stored checksum is checked again before full-clear publication.
 
-Publishing closes the event immediately and queues Discord delivery. The website
+Publishing a full clear closes the event and queues Discord delivery. The website
 shows synchronization progress and a safe retry for held delivery. Full clears
 produce a gallery card in Passed raids, with the screenshot, host/assistant,
-recap, original signup and upcoming-raid links. Partial/cancelled reports close
-the run without adding a successful-clear card. Corrections update the existing
-card if one exists and adjust its outcome and counter.
+recap, original signup and upcoming-raid links. Partial/cancelled reports keep
+the raid listed without adding a successful-clear card. Corrections update the
+existing card if one exists and adjust its outcome and counter. Reversing a full
+clear restores the original signup. Neither time passing nor a partial result
+removes a raid from the list; see [forum maintenance](raid-forum-maintenance.md).
 
 ## Records and synchronization
 
 Migration `040_raid_results` adds an optional one-to-one result per event and the
-`finished` lifecycle status. Finished does not imply a full clear. A validated
-published outcome and proof establish that separately. Original signups, loot
+`finished` lifecycle status. Only a full-clear publication sets this status;
+a validated published outcome and proof establish success. Original signups, loot
 snapshots, attendance replies and conversations are retained. Results use
 versioned drafts, publication snapshots and append-only event audit records.
 

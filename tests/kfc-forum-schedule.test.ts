@@ -102,7 +102,9 @@ test("finished, cancelled and other-edition raids are excluded; guide and signup
     "forever",
     [
       ...sessions,
-      session("Finished yesterday", "2026-12-05T10:00:00Z"),
+      session("Finished yesterday", "2026-12-05T10:00:00Z", {
+        status: "finished",
+      }),
       session("Cancelled run", "2026-12-07T10:00:00Z", { status: "cancelled" }),
       session("TBC only", "2026-12-07T10:00:00Z", { game: "tbc" }),
     ],

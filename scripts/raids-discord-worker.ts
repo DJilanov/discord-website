@@ -14,6 +14,7 @@ import { runRosterAnnouncements } from "../lib/raids/roster-announcements";
 import { runNativeRaidWork } from "../lib/raids/native-worker";
 import { deliverRaidMirrors } from "../lib/raids/discord-mirrors";
 import { runRaidResults } from "../lib/raids/results-worker";
+import { maintainRaidForumOrder } from "../lib/kfc-raiding/forum-order-worker";
 
 async function main(): Promise<void> {
   const destinations = raidDiscordDestinations();
@@ -114,6 +115,11 @@ async function main(): Promise<void> {
         await runRaidResults(db);
       } catch {
         console.error("Raid history delivery unavailable; retrying next cycle.");
+      }
+      try {
+        await maintainRaidForumOrder(db);
+      } catch {
+        console.error("Raid forum ordering needs review; retrying safe maintenance next cycle.");
       }
       if (process.argv.includes("--once")) break;
       await new Promise<void>((resolve) => setTimeout(resolve, 5000));

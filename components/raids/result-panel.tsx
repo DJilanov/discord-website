@@ -239,9 +239,11 @@ export function RaidResultPanel({
               </strong>
               <p>
                 {data.status === "sent"
-                  ? data.archiveDone
-                    ? "Result synchronized. The original signup is archived and its history is preserved."
-                    : "Result synchronized. Original signup archival is pending."
+                  ? data.published.outcome !== "full_clear"
+                    ? "Result recorded. This raid stays in the list until you confirm a full clear."
+                    : data.archiveDone
+                      ? "Result synchronized. The original signup is archived and its history is preserved."
+                      : "Result synchronized. Original signup archival is pending."
                   : data.status === "blocked"
                     ? "Discord delivery needs attention. Your result and screenshot are saved. Retry delivery after the issue is resolved."
                     : "Synchronizing with Discord. Your result and screenshot are saved."}
@@ -314,7 +316,7 @@ export function RaidResultPanel({
                 <p>
                   {draft.outcome === "full_clear"
                     ? "This result will appear in Passed raids and count once in our documented clears."
-                    : "This result closes the run without adding a successful clear. An existing history card will be corrected."}
+                    : "This records progress and keeps the raid listed. Only a confirmed full clear moves it to Passed raids."}
                 </p>
                 <label className="raid-result-consent">
                   <input
@@ -324,7 +326,7 @@ export function RaidResultPanel({
                   />
                   {draft.outcome === "full_clear"
                     ? "I confirm the final boss was killed and this screenshot and recap can be published publicly."
-                    : "I confirm this result and want to close the raid signup."}
+                    : "I confirm this progress report. The raid will stay in the list."}
                 </label>
                 <div className="raid-result-actions">
                   <button
@@ -343,7 +345,7 @@ export function RaidResultPanel({
                       ? "Saving…"
                       : draft.outcome === "full_clear"
                         ? "Publish clear & finish raid"
-                        : "Save result & finish raid"}
+                        : "Save progress & keep listed"}
                   </button>
                 </div>
               </div>

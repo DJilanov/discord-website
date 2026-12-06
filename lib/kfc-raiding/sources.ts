@@ -19,6 +19,7 @@ import {
   type RaidingConfig,
 } from "./contracts";
 import type { RaidingClient } from "./transport";
+import { hasConfirmedRaidClear } from "../raids/results-contracts";
 
 const nativeSchema = z.object({
   id: z.string(),
@@ -40,7 +41,24 @@ export async function managedSessions(
     where: {
       game: { in: ["forever", "tbc"] },
       organizer: { active: true },
-      endsAt: { gt: new Date(now.getTime() - 7 * 86400000) },
+      AND: [
+        {
+          OR: [
+            {
+              game: "forever",
+              eventType: "raid",
+              NOT: {
+                result: {
+                  is: {
+                    published: { path: ["outcome"], equals: "full_clear" },
+                  },
+                },
+              },
+            },
+            { endsAt: { gt: new Date(now.getTime() - 7 * 86400000) } },
+          ],
+        },
+      ],
       startsAt: { lt: new Date(now.getTime() + 90 * 86400000) },
       discordPost: {
         is: {
@@ -65,6 +83,7 @@ export async function managedSessions(
       ],
     },
     include: {
+      result: { select: { published: true } },
       discordPost: true,
       organizer: { select: { displayName: true } },
       signups: {
@@ -88,6 +107,18 @@ export async function managedSessions(
     )
       return [];
     if (!(["forever", "tbc"] as string[]).includes(event.game)) return [];
+    let status: RaidSession["status"] = "open";
+    if (
+      event.status === "finished" ||
+      event.status === "cancelled" ||
+      event.status === "locked"
+    )
+      status = event.status;
+    if (event.game === "forever" && event.eventType === "raid") {
+      if (hasConfirmedRaidClear(event.result?.published)) status = "finished";
+      else if (status === "finished" || status === "cancelled")
+        status = "locked";
+    }
     return [
       {
         key: `managed:${event.id}`,
@@ -97,14 +128,7 @@ export async function managedSessions(
         eventType: event.eventType,
         startsAt: event.startsAt.toISOString(),
         endsAt: event.endsAt.toISOString(),
-        status:
-          event.status === "finished"
-            ? "finished"
-            : event.status === "cancelled"
-            ? "cancelled"
-            : event.status === "locked"
-              ? "locked"
-              : "open",
+        status,
         signupUrl: `https://www.wowforeverdiscord.online/raids/${event.id}`,
         sourceChannelId: post.channelId,
         sourceGuildId: post.guildId,

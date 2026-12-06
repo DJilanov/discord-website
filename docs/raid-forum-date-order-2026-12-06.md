@@ -2,11 +2,13 @@
 
 ## Live behavior
 
-The Forever forum defaults to **Date Posted** (`default_sort_order: 1`).
-Replies and roster updates do not reorder its cards under that sort. Cards
-follow newest-created-first order; chronological raid navigation is provided by
-the pinned schedule. Discord has no custom raid-date comparator or frozen
-manual order. Members can still choose their own sort in the Discord client.
+The Forever forum defaults to **Recent Activity** (`default_sort_order: 0`).
+The raid worker maintains actual cards in ascending scheduled-date order after
+activity, additions and rescheduling. It rotates its own silent ordering notes
+only when order needs repair. See [the maintenance workflow](raid-forum-maintenance.md).
+The earlier Date Posted rollout below is historical and did not meet this requirement.
+Members who previously selected Date Posted must choose Recent Activity once;
+Discord preserves individual client preferences.
 
 Both raid forums now have a pinned **Upcoming raids · Closest first · How to
 sign up** post. The existing pinned guide and message IDs are retained:
@@ -125,7 +127,7 @@ guards and verified ordering are under
 application code or require restarting any application. A repeat with the same
 receipt cannot post duplicate notes; later activity is reported for review.
 
-## Current follow-up: stable cards and chronological pinned schedule
+## Superseded follow-up: stable cards and chronological pinned schedule
 
 The owner chose stable cards after activity updates disturbed the earlier
 arrangement. Only Forever forum `1565932273944231957` was patched from

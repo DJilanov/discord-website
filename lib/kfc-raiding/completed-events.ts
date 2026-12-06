@@ -1,7 +1,10 @@
 import type { PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { kfcGuildId, kfcApplicationId } from "@/content/kfc-community";
-import { resultSnapshotSchema } from "@/lib/raids/results-contracts";
+import {
+  resultSnapshotSchema,
+  hasConfirmedRaidClear,
+} from "@/lib/raids/results-contracts";
 import type { RaidingConfig } from "./contracts";
 
 export async function completeManagedRaidEvents(
@@ -64,6 +67,7 @@ export async function completeManagedRaidEvents(
       return event.success ? [event.data] : [];
     });
   for (const result of results) {
+    if (!hasConfirmedRaidClear(result.published)) continue;
     const event = events.find(
       (row) => row.id === config.managedNativeEvents[result.eventId],
     );

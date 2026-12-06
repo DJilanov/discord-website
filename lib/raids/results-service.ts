@@ -285,7 +285,7 @@ export async function publishRaidResult(
         status: "pending",
         lastError: null,
         nextAttemptAt: new Date(),
-        archiveDone: false,
+        archiveDone: draft.outcome === "full_clear" ? false : row.archiveDone,
         leaseId: null,
         leaseUntil: null,
       },
@@ -293,24 +293,38 @@ export async function publishRaidResult(
     await client.foreverRaidEvent.update({
       where: { id },
       data: {
-        status: "finished",
+        status:
+          draft.outcome === "full_clear"
+            ? "finished"
+            : ["finished", "cancelled"].includes(event.status)
+              ? "locked"
+              : event.status,
         version: { increment: 1 },
       },
     });
-    await client.foreverRaidNotification.updateMany({
-      where: {
-        invitationId: {
-          in: (
-            await client.foreverRaidRosterInvitation.findMany({
-              where: { eventId: id },
-              select: { id: true },
-            })
-          ).map((invite) => invite.id),
-        },
-        status: { in: ["pending", "blocked", "failed"] },
+    await client.foreverRaidDiscordPost.update({
+      where: { eventId: id },
+      data: {
+        desiredVersion: event.version + 1,
+        status: "pending",
+        nextAttemptAt: new Date(),
       },
-      data: { status: "cancelled", leaseId: null, leaseUntil: null },
     });
+    if (draft.outcome === "full_clear")
+      await client.foreverRaidNotification.updateMany({
+        where: {
+          invitationId: {
+            in: (
+              await client.foreverRaidRosterInvitation.findMany({
+                where: { eventId: id },
+                select: { id: true },
+              })
+            ).map((invite) => invite.id),
+          },
+          status: { in: ["pending", "blocked", "failed"] },
+        },
+        data: { status: "cancelled", leaseId: null, leaseUntil: null },
+      });
     await client.foreverRaidAudit.create({
       data: {
         eventId: id,

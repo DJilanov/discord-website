@@ -48,6 +48,7 @@ export function upcomingSessions(
   game: Edition,
   now: Date,
   days = 7,
+  retainUncleared = false,
 ): RaidSession[] {
   const seen = new Set<string>();
   return [...sessions]
@@ -59,7 +60,13 @@ export function upcomingSessions(
         session.game !== game ||
         !Number.isFinite(start) ||
         !Number.isFinite(finish) ||
-        finish <= now.getTime() ||
+        (finish <= now.getTime() &&
+          !(
+            retainUncleared &&
+            session.game === "forever" &&
+            session.eventType === "raid" &&
+            session.source === "managed"
+          )) ||
         start > now.getTime() + days * 86400000 ||
         session.status === "cancelled" ||
         session.status === "finished" ||
@@ -86,7 +93,7 @@ export function schedulePanel(
   posts: RaidingState["posts"] = {},
 ): MessagePayload {
   const space = config.spaces[game];
-  const upcoming = upcomingSessions(sessions, game, now, 60);
+  const upcoming = upcomingSessions(sessions, game, now, 60, true);
   const raids = upcoming.filter(
     (session): boolean => session.eventType === "raid",
   );
@@ -108,12 +115,19 @@ export function schedulePanel(
   const renderRaids = (): string => {
     const entries = [...lines];
     for (const [index, session] of visible.entries()) {
-      if (index === 0) entries.push("**NEXT RAID**");
+      const awaitingClear =
+        session.game === "forever" &&
+        session.source === "managed" &&
+        Date.parse(session.endsAt ?? session.startsAt) <= now.getTime();
+      if (index === 0)
+        entries.push(
+          awaitingClear ? "**AWAITING FULL CLEAR**" : "**NEXT RAID**",
+        );
       if (index === 1) entries.push("**COMING UP NEXT**");
       if (index === 3) entries.push("**ALSO SCHEDULED**");
       const start = Math.floor(Date.parse(session.startsAt) / 1000);
       entries.push(
-        `**[${safeText(session.title, 65)}](${sessionDiscordUrl(session, posts)})**\n<t:${start}:f>${index === 0 ? ` · <t:${start}:R>` : ""}\n${signupSummary(session)}${session.host ? ` · Leader: ${safeText(session.host, 20)}` : ""}`,
+        `**[${safeText(session.title, 65)}](${sessionDiscordUrl(session, posts)})**\n<t:${start}:f>${index === 0 ? ` · <t:${start}:R>` : ""}\n${signupSummary(session)}${session.host ? ` · Leader: ${safeText(session.host, 20)}` : ""}${awaitingClear ? "\nAwaiting the leader's full-clear confirmation." : ""}`,
       );
     }
     if (raids.length > visible.length)

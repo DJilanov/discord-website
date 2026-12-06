@@ -73,8 +73,9 @@ export async function runRaidResults(
       where: { id: row.eventId },
       include: { discordPost: true, organizer: true },
     });
+    const completed = result.outcome === "full_clear";
     if (
-      !["finished", "cancelled"].includes(event.status) ||
+      (completed ? event.status !== "finished" : event.status === "finished") ||
       !event.discordPost?.messageId ||
       event.discordPost.guildId !== config.guildId
     )
@@ -111,7 +112,7 @@ export async function runRaidResults(
       creating = false;
     }
     await checkLease();
-    if (!row.archiveDone)
+    if (completed || row.archiveDone)
       await transport.archive(
         row.eventId,
         event.discordPost.channelId,
@@ -120,6 +121,7 @@ export async function runRaidResults(
           await raidService(database).get(event.organizer, event.id),
           SITE_URL,
         ),
+        completed,
       );
     await database.$transaction(
       async (client) => {
@@ -153,7 +155,7 @@ export async function runRaidResults(
       data: {
         status: "sent",
         deliveredVersion: row.publishedVersion,
-        archiveDone: true,
+        archiveDone: completed,
         leaseId: null,
         leaseUntil: null,
         lastError: null,

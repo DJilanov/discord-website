@@ -28,6 +28,7 @@ export interface ResultTransport {
     channelId: string,
     messageId: string,
     panel: DiscordEventPanel,
+    completed?: boolean,
   ): Promise<void>;
   summary(counts: ClearSummary): Promise<void>;
 }
@@ -199,7 +200,13 @@ export function resultsDiscord(
         await call(`/channels/${threadId}`, "PATCH", { archived: true });
       return threadId;
     },
-    async archive(eventId, channelId, messageId, panel): Promise<void> {
+    async archive(
+      eventId,
+      channelId,
+      messageId,
+      panel,
+      completed = true,
+    ): Promise<void> {
       const thread = await ownedThread(channelId, config.sourceForumId);
       id.parse(messageId);
       const message = z
@@ -215,13 +222,27 @@ export function resultsDiscord(
         )
       )
         throw new Error("Original raid post identity changed.");
-      if (!thread.thread_metadata.archived && !thread.thread_metadata.locked)
+      if (
+        !completed &&
+        (thread.thread_metadata.archived || thread.thread_metadata.locked)
+      )
+        await call(`/channels/${channelId}`, "PATCH", {
+          archived: false,
+          locked: false,
+        });
+      if (
+        !completed ||
+        (!thread.thread_metadata.archived && !thread.thread_metadata.locked)
+      )
         await call(
           `/channels/${channelId}/messages/${messageId}`,
           "PATCH",
           panel,
         );
-      if (!thread.thread_metadata.archived || !thread.thread_metadata.locked)
+      if (
+        completed &&
+        (!thread.thread_metadata.archived || !thread.thread_metadata.locked)
+      )
         await call(`/channels/${channelId}`, "PATCH", {
           archived: true,
           locked: true,
