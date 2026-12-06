@@ -133,11 +133,7 @@ test("historical declines do not inflate the selected count or keep a fully conf
   assert.match(message.embeds[0].description, /1\/1 confirmed/);
   assert.match(message.embeds[0].description, /10 planned seats/);
   assert.equal(message.embeds[0].color, 0x64b38b);
-  assert(
-    message.embeds[0].fields!.some((field) =>
-      field.name.includes("Declined (1)"),
-    ),
-  );
+  assert.doesNotMatch(JSON.stringify(message), /Declined|Old healer/);
 });
 
 test("an empty current roster has an explicit state without a misleading zero-over-zero confirmation", () => {

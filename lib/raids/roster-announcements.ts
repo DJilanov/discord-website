@@ -44,21 +44,23 @@ export function rosterAnnouncementMessage(
   roster: RosterAnnouncement,
   origin: string,
 ): NativeMessage {
-  const groups = ["Confirmed", "Waiting", "Declined", "Removed"] as const;
+  const players = roster.players.filter(
+    (player) =>
+      player.selected &&
+      player.state !== "declined" &&
+      player.state !== "revoked",
+  );
+  const groups = ["Confirmed", "Waiting"] as const;
   const rows = groups.map((label) => ({
     label,
     lines: [] as string[],
     count: 0,
     shown: 0,
   }));
-  for (const player of roster.players) {
+  for (const player of players) {
     const label = ["confirmed", "manual"].includes(player.state)
       ? "Confirmed"
-      : player.state === "declined"
-        ? "Declined"
-        : player.state === "revoked"
-          ? "Removed"
-          : "Waiting";
+      : "Waiting";
     const group = rows.find((row) => row.label === label)!;
     group.count++;
     const note =
@@ -94,21 +96,14 @@ export function rosterAnnouncementMessage(
   }
   const url = `${origin}/raids/${roster.eventId}`;
   const confirmed = rows[0].count;
-  const selectedCount = roster.players.filter((player) => player.selected).length;
-  const declined = roster.players.filter(
-    (player) => player.selected && player.state === "declined",
-  ).length;
+  const selectedCount = players.length;
   const statusIcons = {
     Confirmed: "✅",
     Waiting: "⏳",
-    Declined: "❌",
-    Removed: "➖",
   };
   const empty = {
     Confirmed: "No confirmations yet",
     Waiting: "No replies pending",
-    Declined: "No declines",
-    Removed: "—",
   };
   const description = roster.cancelled
     ? "⛔ **Event cancelled**"
@@ -125,25 +120,22 @@ export function rosterAnnouncementMessage(
         title: `${roster.cancelled ? "⛔" : "⚔️"} ${discordText(roster.title, 140)}`,
         url: `${url}#event-roster`,
         description,
-        color:
-          roster.cancelled || declined
-            ? 0xd77d71
-            : confirmed > 0 && confirmed === selectedCount
-              ? 0x64b38b
-              : 0xd4a84b,
+        color: roster.cancelled
+          ? 0xd77d71
+          : confirmed > 0 && confirmed === selectedCount
+            ? 0x64b38b
+            : 0xd4a84b,
         ...(roster.imageUrl ? { image: { url: roster.imageUrl } } : {}),
-        fields: rows
-          .filter((row) => row.count > 0 || row.label !== "Removed")
-          .map((row) => ({
-            name: `${statusIcons[row.label]} ${row.label} (${row.count})`,
-            value: [
-              row.lines.join("\n\n") || empty[row.label],
-              ...(row.shown < row.count
-                ? [`[+${row.count - row.shown} more players](${url})`]
-                : []),
-            ].join("\n\n"),
-            inline: row.label !== "Removed",
-          })),
+        fields: rows.map((row) => ({
+          name: `${statusIcons[row.label]} ${row.label} (${row.count})`,
+          value: [
+            row.lines.join("\n\n") || empty[row.label],
+            ...(row.shown < row.count
+              ? [`[+${row.count - row.shown} more players](${url})`]
+              : []),
+          ].join("\n\n"),
+          inline: true,
+        })),
         footer: {
           text: "Live roster & attendance · Updates automatically",
         },

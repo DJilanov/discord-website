@@ -25,10 +25,12 @@ If that deadline has passed, only those new/revised requests use the configured
 signup deadline, capped before the raid starts. Existing requests keep their
 original deadlines. Unchanged expired requests are not renewed repeatedly.
 
-The public card includes current selections and separates declined/removed
-history. Its confirmation denominator counts selected players; former players
-do not inflate that total. The signup-open label follows the actual event status
-and signup deadline. A selected player whose invitation is not yet available is
+The public card includes only current selections who have not declined or been
+removed. Declined and removed names are also hidden from the signup post after
+publication; their attendance records and organizer history remain unchanged.
+Its confirmation denominator counts only the displayed selections. The
+signup-open label follows the actual event status and signup deadline. A
+selected player whose invitation is not yet available is
 shown as awaiting an attendance request, avoiding a claim that one was sent.
 
 ## Implementation

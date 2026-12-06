@@ -121,13 +121,13 @@ test("public roster groups show actual replies without private explanations or p
   assert.match(text, /🔒 Signups closed/);
   assert.match(text, /Waiting \(1\)/);
   assert.match(text, /Confirmed \(1\)/);
-  assert.match(text, /Declined \(1\)/);
+  assert.doesNotMatch(text, /Declined|Removed/);
   assert.match(text, /Tank One/);
   assert.match(text, /Healer One/);
-  assert.match(text, /Damage One/);
+  assert.doesNotMatch(text, /Damage One/);
   assert.equal(message.allowed_mentions.parse.length, 0);
   assert.equal(embed.image?.url, roster().imageUrl);
-  assert.equal(embed.fields!.length, 3);
+  assert.equal(embed.fields!.length, 2);
   assert(embed.fields!.every((field) => field.inline));
   assert.match(embed.fields![0].value, /<:wr_priest_holy_/);
   assert.match(embed.title, /Leveling group/);
@@ -170,6 +170,34 @@ test("large escaped rosters stay in Discord limits and retain honest totals", ()
   assert(!text.includes("@everyone"));
 });
 
+test("published rosters exclude declined and former players without changing attendance history", () => {
+  const value = roster();
+  for (const [name, state, selected] of [
+    ["Selected decline", "declined", true],
+    ["Selected removal", "revoked", true],
+    ["Former confirmation", "confirmed", false],
+    ["Former pending", "pending", false],
+  ] as const)
+    value.players.push({ ...value.players[0], name, state, selected });
+  const before = structuredClone(value);
+  const message = rosterAnnouncementMessage(value, settings.origin);
+  const text = JSON.stringify(message);
+  assert.match(message.embeds[0].description, /1\/2 confirmed/);
+  assert.doesNotMatch(
+    text,
+    /Declined|Removed|Damage One|Selected decline|Selected removal|Former confirmation|Former pending/,
+  );
+  assert.deepEqual(value, before);
+
+  value.players = value.players.filter(
+    (player) => !["Tank One", "Healer One"].includes(player.name),
+  );
+  const empty = rosterAnnouncementMessage(value, settings.origin).embeds[0];
+  assert.match(empty.description, /No players selected/);
+  assert.doesNotMatch(empty.description, /\d+\/\d+ confirmed/);
+  assert.equal(empty.color, 0xd4a84b);
+});
+
 test("one announcement is created and later replies edit that message without reposting", async () =>
   temp(async (root) => {
     const state = transport(),
@@ -195,6 +223,26 @@ test("one announcement is created and later replies edit that message without re
     );
   }));
 
+test("a decline removes the player by editing the same published message", async () =>
+  temp(async (root) => {
+    const state = transport();
+    const value = roster();
+    await syncRosterAnnouncement(value, settings, state.request, root);
+    value.players[0].state = "declined";
+    assert.equal(
+      await syncRosterAnnouncement(value, settings, state.request, root),
+      1,
+    );
+    assert.equal(state.posts.length, 1);
+    assert.equal(state.edits.length, 1);
+    const message = state.edits[0];
+    assert.match(message.embeds[0].description, /1\/1 confirmed/);
+    assert.doesNotMatch(
+      JSON.stringify(message),
+      /Tank One|Damage One|Declined/,
+    );
+  }));
+
 test("old text cards migrate in place and rich cards retain their artwork and status fields", async () =>
   temp(async (root) => {
     const state = transport(),
@@ -209,7 +257,7 @@ test("old text cards migrate in place and rich cards retain their artwork and st
     assert.equal(state.posts.length, 1);
     assert.equal(state.edits.length, 1);
     assert.equal(state.edits[0].embeds[0].image?.url, value.imageUrl);
-    assert.equal(state.edits[0].embeds[0].fields?.length, 3);
+    assert.equal(state.edits[0].embeds[0].fields?.length, 2);
   }));
 
 test("rich message validation rejects oversized fields and total embed content", () => {

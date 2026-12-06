@@ -90,8 +90,15 @@ export function discordEventPanel(
   coverUrl?: string,
 ): DiscordEventPanel {
   const definition = eventTypeDefinitions[event.eventType];
+  const signups = event.rosterPublished
+    ? event.signups.filter(
+        (signup) =>
+          signup.attendanceReply !== "declined" &&
+          signup.attendanceReply !== "revoked",
+      )
+    : event.signups;
   const roster = summarizeEventRoster(
-    event.signups,
+    signups,
     event.capacity,
     event.roleCaps,
     definition.combatRoles,
@@ -109,7 +116,7 @@ export function discordEventPanel(
     event.status !== "open" ||
     Date.parse(event.signupClosesAt) <= Date.now();
   const displayed = openPool
-    ? event.signups.filter(
+    ? signups.filter(
         (signup) =>
           signup.status === "accepted" || signup.status === "registered",
       )

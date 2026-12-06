@@ -112,6 +112,44 @@ function panel(
   );
 }
 
+test("published signup cards hide declined and removed attendees in every admission mode", (): void => {
+  const signups: SignupView[] = [
+    { ...signup(0), attendanceReply: "confirmed" },
+    { ...signup(1), attendanceReply: "pending" },
+    { ...signup(2, "absent"), attendanceReply: "declined" },
+    { ...signup(3), attendanceReply: "declined" },
+    { ...signup(4, "bench"), attendanceReply: "revoked" },
+  ];
+  const before = structuredClone(signups);
+  for (const admission of ["automatic", "open", "approval"] as const)
+    for (const status of ["open", "locked"] as const) {
+      const value = {
+        ...event,
+        admission,
+        status,
+        rosterPublished: true,
+        signups,
+      };
+      const embed = discordEventPanel(value, "https://example.test").embeds[0];
+      assert.match(JSON.stringify(embed), /Hero0/);
+      assert.match(JSON.stringify(embed), /Hero1/);
+      assert.doesNotMatch(
+        JSON.stringify(embed),
+        /Hero2|Hero3|Hero4|Declined|Removed|Absent/,
+      );
+      const summary = embed.fields.find((field) => field.name === "Roster")!;
+      assert.match(summary.value, /2 signed up/);
+      if (admission !== "open" || status !== "open")
+        assert.match(summary.value, /2\/25 selected/);
+    }
+  assert.deepEqual(signups, before);
+  const unpublished = discordEventPanel(
+    { ...event, signups },
+    "https://example.test",
+  );
+  assert.match(JSON.stringify(unpublished), /Hero2|Declined/);
+});
+
 test("Published rosters keep replacement signups open and protect selected players' attendance", (): void => {
   const value: EventView = {
     ...event,
@@ -127,7 +165,7 @@ test("Published rosters keep replacement signups open and protect selected playe
   assert.match(text, /Replacement signups/);
   assert.match(text, /Waiting/);
   assert.match(text, /Confirmed/);
-  assert.match(text, /Declined/);
+  assert.doesNotMatch(text, /Declined|Hero2/);
   const native = panel("signup", value);
   const manage = panel("manage", { ...value, isOrganizer: true });
   assert(
