@@ -19,7 +19,7 @@ process.env.FOREVER_RAIDS_PILOT_DISCORD_IDS = memberBeta
 process.env.PORT = port;
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: "raids.spec.ts",
+  testMatch: ["raids.spec.ts", "session-persistence.spec.ts"],
   fullyParallel: false,
   workers: 1,
   timeout: 60000,

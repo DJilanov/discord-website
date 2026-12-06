@@ -3,6 +3,7 @@ import Discord from "@auth/core/providers/discord";
 import type { CookiesOptions } from "@auth/core/types";
 import { guilds } from "@/lib/discord-bridge/contracts";
 import { memberAuthErrorDetails } from "@/lib/member-auth-errors";
+import { MEMBER_SESSION_MAX_AGE_SECONDS } from "@/lib/member-session-policy";
 import {
   decodeToolGroupDraft,
   toolGroupCreatePath,
@@ -150,6 +151,9 @@ export function createMemberAuthOptions(
         sameSite: "lax",
         path: "/",
         secure: settings.secure,
+        ...(key === "sessionToken"
+          ? { maxAge: MEMBER_SESSION_MAX_AGE_SECONDS }
+          : {}),
         ...(["pkceCodeVerifier", "state", "webauthnChallenge"].includes(key)
           ? { maxAge: 900 }
           : {}),
@@ -166,7 +170,7 @@ export function createMemberAuthOptions(
     secret: settings.secret,
     trustHost: settings.trustHost,
     cookies,
-    session: { strategy: "jwt", maxAge: 8 * 3600 },
+    session: { strategy: "jwt", maxAge: MEMBER_SESSION_MAX_AGE_SECONDS },
     pages: { signIn: "/raids", error: "/raids" },
     providers: [
       Discord({

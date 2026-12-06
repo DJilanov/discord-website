@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { Auth, customFetch } from "@auth/core";
-import { decode } from "@auth/core/jwt";
+import { decode, encode } from "@auth/core/jwt";
+import { MEMBER_SESSION_MAX_AGE_SECONDS } from "../lib/member-session-policy";
 import { z } from "zod";
 import {
   createMemberAuthOptions,
@@ -46,7 +47,7 @@ test("Discord OAuth returns members to a validated tool-plan draft", async () =>
   assert.equal(response.headers.get("location"), `${origin}${path}`);
 });
 
-function fixture(): {
+function fixture(secure = false): {
   settings: MemberAuthSettings;
   records: Map<string, MemberAuthRecord>;
   jar: Map<string, string>;
@@ -59,6 +60,8 @@ function fixture(): {
     changes?: Record<string, string>,
   ): Promise<Response>;
 } {
+  const origin = `${secure ? "https" : "http"}://localhost:19300`;
+  const base = `${origin}/api/community/auth`;
   const settings: MemberAuthSettings = {
     clientId: "1554796912673169428",
     clientSecret: "synthetic-oauth-client-secret",
@@ -66,7 +69,7 @@ function fixture(): {
     staffSecret: "synthetic-separate-staff-secret",
     guildIds: [guildId],
     botToken: "synthetic-membership-bot-token",
-    secure: false,
+    secure,
     trustHost: true,
     pilotEnabled: true,
     pilotIds: [discordId],
@@ -320,6 +323,101 @@ test("Discord OAuth performs CSRF, state, PKCE, token exchange and an isolated m
     version: "1",
   });
   assert.equal(f.records.size, 1);
+});
+
+test("member sessions are persistent for thirty days with secure, isolated cookies", async (t) => {
+  for (const secure of [false, true])
+    await t.test(secure ? "production HTTPS" : "development HTTP", async () => {
+      const f = fixture(secure);
+      const response = await f.complete(await f.begin());
+      const name = memberCookieName(secure);
+      const cookie = response.headers
+        .getSetCookie()
+        .find((value) => value.startsWith(`${name}=`));
+      assert(cookie);
+      assert.match(cookie, /HttpOnly/i);
+      assert.match(cookie, /SameSite=Lax/i);
+      assert.match(cookie, /Max-Age=2592000/i);
+      assert.equal(/; Secure(?:;|$)/i.test(cookie), secure);
+      const expires = /Expires=([^;]+)/i.exec(cookie)?.[1];
+      assert(expires);
+      assert(
+        Math.abs(
+          Date.parse(expires) -
+            Date.now() -
+            MEMBER_SESSION_MAX_AGE_SECONDS * 1000,
+        ) < 5000,
+      );
+      const token = await decode({
+        secret: f.settings.secret,
+        salt: name,
+        token: f.jar.get(name),
+      });
+      assert(
+        token && typeof token.exp === "number" && typeof token.iat === "number",
+      );
+      assert.equal(token.exp - token.iat, MEMBER_SESSION_MAX_AGE_SECONDS);
+      assert.doesNotMatch(
+        JSON.stringify(token),
+        /synthetic-access-token|synthetic-refresh-token/,
+      );
+    });
+});
+
+test("returning after nine hours renews the session without another Discord authorization; idle expiry still applies", async (t) => {
+  const f = fixture();
+  await f.complete(await f.begin());
+  const initial = Date.now();
+  t.mock.timers.enable({ apis: ["Date"], now: initial + 9 * 3600000 });
+  const response = await f.call("/session");
+  assert.equal((await response.json()).user.id, "synthetic-member");
+  assert.equal(
+    f.calls.length,
+    2,
+    "Session renewal must not exchange a Discord code again",
+  );
+  const token = await decode({
+    secret: f.settings.secret,
+    salt: memberCookieName(false),
+    token: f.jar.get(memberCookieName(false)),
+  });
+  assert(token && typeof token.exp === "number");
+  assert(
+    Math.abs(
+      token.exp * 1000 - Date.now() - MEMBER_SESSION_MAX_AGE_SECONDS * 1000,
+    ) < 2000,
+  );
+  t.mock.timers.tick(31 * 86400000);
+  assert.equal(await (await f.call("/session")).json(), null);
+  assert.equal(f.jar.has(memberCookieName(false)), false);
+});
+
+test("a still-valid eight-hour session upgrades without logging the member out", async () => {
+  const f = fixture();
+  await f.complete(await f.begin());
+  const name = memberCookieName(false);
+  f.jar.set(
+    name,
+    await encode({
+      secret: f.settings.secret,
+      salt: name,
+      maxAge: 8 * 3600,
+      token: { sub: "synthetic-member", memberVersion: 1 },
+    }),
+  );
+  assert.equal(
+    (await (await f.call("/session")).json()).user.id,
+    "synthetic-member",
+  );
+  const token = await decode({
+    secret: f.settings.secret,
+    salt: name,
+    token: f.jar.get(name),
+  });
+  assert(
+    token && typeof token.exp === "number" && typeof token.iat === "number",
+  );
+  assert.equal(token.exp - token.iat, MEMBER_SESSION_MAX_AGE_SECONDS);
 });
 
 test("OAuth rejects wrong state, missing verifier and callbacks without browser cookies before token exchange", async (t) => {

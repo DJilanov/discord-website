@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Brand } from "@/components/ui";
 import { getMember, memberSignOut } from "@/lib/member-auth";
+import { MemberSessionControls } from "@/components/member-session-controls";
 import "@/components/raids/raids.css";
 
 export const dynamic = "force-dynamic";
@@ -22,14 +23,12 @@ export default async function PilotLayout({
           <Link href="/raids">Events</Link>
           <Link href="/account/characters">Characters</Link>
           {member && (
-            <form
-              action={async () => {
+            <MemberSessionControls
+              signOutAction={async () => {
                 "use server";
                 await memberSignOut({ redirectTo: "/raids" });
               }}
-            >
-              <button className="button secondary">Sign out</button>
-            </form>
+            />
           )}
         </nav>
       </header>
