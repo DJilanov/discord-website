@@ -25,14 +25,15 @@ for review rather than silently overwriting the change.
 
 [Discord's forum sort modes](https://github.com/discord/discord-api-docs/blob/main/developers/resources/channel.mdx#sort-order-types)
 are recent activity or newest creation time. They cannot sort existing cards by
-an event date embedded in a title. The individual cards therefore retain
-Discord's native creation ordering; the pinned index supplies chronological
-navigation. No claim is made that the native cards themselves were reordered.
+an event date embedded in a title. The initial index rollout retained native
+creation ordering and supplied chronological navigation only. That did not
+satisfy the owner's request to sort the individual cards. The follow-up below
+changes the Forever forum's actual card ordering.
 
-No raid thread was recreated, bumped or removed. Original signup destinations,
+The initial index rollout did not recreate, bump or remove raid threads. Original signup destinations,
 calendar identities, conversations, event settings and existing signup rows
 were preserved. Forum parents, positions and permission policies are unchanged.
-Only the existing pinned guide titles/messages and forum guidance were edited.
+That rollout edited only the existing pinned guide titles/messages and forum guidance.
 No announcements, member DMs or role pings were added.
 
 ## Implementation and verification
@@ -75,3 +76,45 @@ The pinned posts remain usable snapshots until synchronization resumes.
 
 Run mutations as the `wowforever` service user (999:995). The live state remains
 owned by that user with mode 0600. Private operation files are excluded from Git.
+
+## Follow-up: individual Forever cards
+
+The owner clarified that the cards themselves must appear closest first in
+forum `1565932273944231957`. A pinned index alone was insufficient.
+
+The forum default is now **Recent Activity** (`default_sort_order: 0`). A single
+schedule confirmation was added to each of the nine existing raid threads, in
+reverse start-time order. Each note includes the actual member-local start,
+raid leader and signup instructions. All nine notes use empty allowed mentions
+and `SUPPRESS_NOTIFICATIONS` (4096), preventing push/desktop notifications;
+ordinary unread badges can still appear. No repeated bumping job was enabled.
+
+The resulting activity order is:
+
+1. December 10, 20:00 CET — Psy's Barrow Deeps.
+2. December 10, 20:00 CET — DJ's Barrow Deeps.
+3. December 11, 11:00 CET — morning Barrow Deeps.
+4. December 11, 20:00 CET — semi-hardcore Hyjal.
+5. December 13, 20:00 CET — normal Hyjal.
+6. December 14, 11:00 CET — morning Onyxia.
+7. December 14, 11:30 CET — morning Hyjal.
+8. December 14, 20:00 CET — evening Onyxia.
+9. December 15, 13:00 CET — daytime Barrow Deeps.
+
+Live readback checked the forum's sort mode and every thread's latest message
+ID, then verified that descending activity IDs produce the start-time order
+above. All original thread IDs, forum permissions, position and parent were
+retained. Canonical raid settings and signup rows were compared immediately
+before and after the operation and were identical. The existing pinned guide
+remains pinned. TBC's native card sorting was not changed by this follow-up.
+
+This is an activity-based arrangement, not a persistent custom date comparator.
+New replies can move a raid card to the top again. Discord clients that retain
+an explicitly selected creation sort need **Sort → Recent Activity** once.
+The pinned index remains the automatically maintained chronological reference.
+
+Private preview, before snapshot, per-note creation receipts, nonce recovery
+guards and verified ordering are under
+`.data/raid-forum-order-20261206/cards/`. The one-off operation does not change
+application code or require restarting any application. A repeat with the same
+receipt cannot post duplicate notes; later activity is reported for review.
