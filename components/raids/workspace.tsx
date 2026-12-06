@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+} from "react";
 import { useEventRefresh } from "./use-event-refresh";
 import {
   CalendarDays,
@@ -1611,7 +1618,9 @@ export function RaidDetail({
   const mine = event.signups.find((signup) => signup.isMine);
   const [error, setError] = useState(""),
     [success, setSuccess] = useState(""),
-    [busy, setBusy] = useState(false);
+    [requestBusy, setBusy] = useState(false);
+  const [refreshPending, startRefresh] = useTransition();
+  const busy = requestBusy || refreshPending;
   const [noticeTarget, setNoticeTarget] = useState<"page" | "roster">("page");
   const [cancel, setCancel] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -1694,7 +1703,7 @@ export function RaidDetail({
         router.push(`/raids/${event.id}/reserves`);
         return true;
       }
-      router.refresh();
+      startRefresh(() => router.refresh());
       return true;
     } catch (cause) {
       setError(message(cause));

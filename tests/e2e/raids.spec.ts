@@ -3,6 +3,7 @@ import {
   test,
   expect,
   type BrowserContext,
+  type Locator,
   type Page,
   type Route,
 } from "@playwright/test";
@@ -2197,6 +2198,172 @@ test("TBC realm-aware characters, raid presets and private channel selection wor
   ).toBeVisible();
   await smokeScreen(page, "tbc-event-browser");
 });
+test("Repeated roster drags between populated parties save without crashing React", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120000);
+  const service = raidService(db);
+  const members = await Promise.all(
+    memberIds.map((id) =>
+      db.foreverMember.findUniqueOrThrow({ where: { id } }),
+    ),
+  );
+  const eventId = await service.create(members[0], {
+    requestKey: randomUUID(),
+    game: "forever",
+    realm: "",
+    eventType: "raid",
+    title: "Synthetic populated party drag regression",
+    raidName: "Hyjal Summit",
+    region: "EU",
+    faction: "Alliance",
+    ruleset: "PvP",
+    localStart: "2035-11-05T19:00",
+    durationMinutes: 120,
+    signupMinutesBefore: 15,
+    reserveMinutesBefore: 15,
+    capacity: 20,
+    roleCaps: { tank: 2, healer: 4, damage: 14 },
+    admission: "automatic",
+    description: "Synthetic local drag verification",
+    catalogId: null,
+    reserveLimit: 0,
+    reserveLimits: null,
+    allowDuplicates: false,
+    hardReserves: [],
+  });
+  const names = ["Drag Alpha", "Drag Beta", "Drag Gamma"];
+  for (const [index, member] of members.entries()) {
+    const character = await service.addCharacter(member, {
+      name: names[index],
+      className: "Warrior",
+      specialization: "Fury",
+      region: "EU",
+      faction: "Alliance",
+      ruleset: "PvP",
+    });
+    await service.signup(member, eventId, {
+      characterId: character.id,
+      specialization: "Fury",
+      role: "damage",
+      acknowledge: true,
+    });
+  }
+  const initial = await service.get(members[0], eventId);
+  await service.manage(members[0], eventId, {
+    action: "set_roster_layout",
+    version: initial.version,
+    assignments: initial.signups.map((signup) => {
+      const index = names.indexOf(signup.character.name);
+      return {
+        signupId: signup.id,
+        partyIndex: index === 2 ? 1 : 0,
+        slotIndex: index === 1 ? 1 : 0,
+      };
+    }),
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (entry) => {
+    if (
+      entry.type() === "error" &&
+      /removeChild|insertBefore/.test(entry.text())
+    )
+      errors.push(entry.text());
+  });
+  await signIn(context);
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.goto(`/raids/${eventId}`);
+  const handle = page.getByRole("button", {
+    name: "Move Drag Alpha",
+    exact: true,
+  });
+  const group = (index: number): Locator =>
+    page.getByRole("region", { name: `Group ${index + 1}`, exact: true });
+  const player = (index: number, name: string): Locator =>
+    group(index).locator(".raid-party-player").filter({ hasText: name });
+  await handle.dragTo(player(1, "Drag Gamma"));
+  await page
+    .getByRole("combobox", { name: "Move Drag Alpha to group", exact: true })
+    .selectOption("2");
+  await expect(group(2)).toContainText("Drag Alpha");
+  expect(errors).toEqual([]);
+  for (const target of [1, 0, 1, 0]) {
+    const targetName = target === 1 ? "Drag Gamma" : "Drag Beta";
+    await expect(handle).toBeEnabled();
+    await handle.dragTo(player(target, targetName));
+    await expect(group(target)).toContainText("Drag Alpha");
+    await expect
+      .poll(async () => {
+        const event = await service.get(members[0], eventId);
+        return event.signups.find(
+          (signup) => signup.character.name === "Drag Alpha",
+        )?.partyIndex;
+      })
+      .toBe(target);
+    await expect(handle).toBeEnabled();
+    expect(errors).toEqual([]);
+  }
+  for (const slotIndex of [1, 0]) {
+    await handle.dragTo(player(0, "Drag Beta"));
+    await expect
+      .poll(async () => {
+        const event = await service.get(members[0], eventId);
+        return event.signups.find(
+          (signup) => signup.character.name === "Drag Alpha",
+        )?.slotIndex;
+      })
+      .toBe(slotIndex);
+    await expect(handle).toBeEnabled();
+  }
+
+  const beforeCancel = await service.get(members[0], eventId);
+  await handle.scrollIntoViewIfNeeded();
+  const from = (await handle.boundingBox())!;
+  const to = (await player(1, "Drag Gamma").boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, {
+    steps: 12,
+  });
+  const dragging = page.locator(
+    '.raid-party-player.is-dragging:not([aria-hidden="true"])',
+  );
+  await expect(dragging).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(dragging).toHaveCount(0);
+  await expect(group(0)).toContainText("Drag Alpha");
+  expect((await service.get(members[0], eventId)).version).toBe(
+    beforeCancel.version,
+  );
+
+  await page.route(`**/api/raids/${eventId}`, async (route): Promise<void> => {
+    if (route.request().method() === "POST") {
+      await route.fulfill({
+        status: 409,
+        json: { error: "Synthetic drag conflict" },
+      });
+    } else await route.continue();
+  });
+  await handle.dragTo(player(1, "Drag Gamma"));
+  await expect(
+    page.getByText("Synthetic drag conflict", { exact: true }),
+  ).toBeVisible();
+  await expect(group(0)).toContainText("Drag Alpha");
+  expect((await service.get(members[0], eventId)).version).toBe(
+    beforeCancel.version,
+  );
+  await page.unroute(`**/api/raids/${eventId}`);
+  await handle.dragTo(player(1, "Drag Gamma"));
+  await expect(group(1)).toContainText("Drag Alpha");
+  await expect(handle).toBeEnabled();
+  await page.reload();
+  await expect(group(1)).toContainText("Drag Alpha");
+  expect(errors).toEqual([]);
+});
+
 for (const admission of ["automatic", "open"] as const)
   test(`TBC raid selection loads loot, role SR limits and host HR; signup leads to the member's SR list (${admission})`, async ({
     page,

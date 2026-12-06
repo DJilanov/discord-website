@@ -801,6 +801,10 @@ export function EventRoster({
         </div>
       )}
       <DragDropProvider
+        onDragOver={(dragEvent) => {
+          // React owns the party rows; DOM-only sorting breaks later renders.
+          dragEvent.preventDefault();
+        }}
         onDragEnd={(dragEvent) => {
           if (dragEvent.canceled || !arrangeAllowed || busy || saving) {
             return;
@@ -831,8 +835,8 @@ export function EventRoster({
           ) {
             return;
           }
-          source.splice(sourceIndex, 1);
           const targetIndex = target.indexOf(targetId);
+          source.splice(sourceIndex, 1);
           target.splice(
             targetIndex < 0 ? target.length : targetIndex,
             0,
