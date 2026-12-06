@@ -680,9 +680,13 @@ export async function assertRosterRepliesBeforeLock(
 }
 export async function reconcileRosterInvitations(
   database: PrismaClient = db,
+  options: { eventId?: string } = {},
 ): Promise<number> {
   const activeEvents = await database.foreverRaidEvent.findMany({
-    where: { endsAt: { gt: new Date() } },
+    where: {
+      endsAt: { gt: new Date() },
+      ...(options.eventId ? { id: options.eventId } : {}),
+    },
     select: { id: true },
   });
   const pending = await database.foreverRaidRosterInvitation.findMany({

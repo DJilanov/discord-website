@@ -19,7 +19,7 @@ import {
   type RaidDiscordRequest,
 } from "./discord-delivery";
 import { nativeMessageSchema, type NativeMessage } from "./native-contracts";
-import { offerSchema } from "./roster-confirmation-contracts";
+import { rosterPlayers, type RosterPlayer } from "./roster-attendance";
 import { publicEventWhere } from "./publication";
 import { jsonChecksum } from "./json";
 
@@ -32,12 +32,8 @@ export interface RosterAnnouncement {
   imageUrl?: string;
   signupClosed: boolean;
   cancelled: boolean;
-  players: Array<{
-    name: string;
-    className: string;
-    specialization: string | null;
-    state: string;
-  }>;
+  capacity: number;
+  players: RosterPlayer[];
 }
 
 function marker(eventId: string): string {
@@ -72,7 +68,9 @@ export function rosterAnnouncementMessage(
           ? " · no reply before deadline"
           : player.state === "changed"
             ? " · updated reply needed"
-            : "";
+            : player.state === "uninvited"
+              ? " · attendance request pending"
+              : "";
     const className = z.enum(classes).safeParse(player.className);
     const specialization = z
       .enum(specializationNames)
@@ -96,7 +94,10 @@ export function rosterAnnouncementMessage(
   }
   const url = `${origin}/raids/${roster.eventId}`;
   const confirmed = rows[0].count;
-  const declined = rows[2].count;
+  const selectedCount = roster.players.filter((player) => player.selected).length;
+  const declined = roster.players.filter(
+    (player) => player.selected && player.state === "declined",
+  ).length;
   const statusIcons = {
     Confirmed: "✅",
     Waiting: "⏳",
@@ -112,7 +113,7 @@ export function rosterAnnouncementMessage(
   const description = roster.cancelled
     ? "⛔ **Event cancelled**"
     : [
-        `**ROSTER READY** · ${roster.signupClosed ? "🔒 Signups closed" : "Signups open"} · **${confirmed}/${roster.players.length} confirmed**`,
+        `**ROSTER READY** · ${roster.signupClosed ? "🔒 Signups closed" : "Signups open"} · **${selectedCount ? `${confirmed}/${selectedCount} confirmed` : "No players selected"}** · ${roster.capacity} planned seats`,
         `📅 **Start** <t:${Math.floor(roster.startsAt.getTime() / 1000)}:f>\n⏰ **Reply by** <t:${Math.floor(roster.deadline.getTime() / 1000)}:f>`,
         "Reply in your bot DM or use **My signup** on the signup post.",
       ].join("\n\n");
@@ -127,7 +128,7 @@ export function rosterAnnouncementMessage(
         color:
           roster.cancelled || declined
             ? 0xd77d71
-            : confirmed > 0 && confirmed === roster.players.length
+            : confirmed > 0 && confirmed === selectedCount
               ? 0x64b38b
               : 0xd4a84b,
         ...(roster.imageUrl ? { image: { url: roster.imageUrl } } : {}),
@@ -144,7 +145,7 @@ export function rosterAnnouncementMessage(
             inline: row.label !== "Removed",
           })),
         footer: {
-          text: "Live attendance · Updates automatically as players reply",
+          text: "Live roster & attendance · Updates automatically",
         },
       },
     ],
@@ -426,7 +427,7 @@ export async function runRosterAnnouncements(
       status: { in: ["open", "locked", "cancelled"] },
       endsAt: { gt: new Date() },
     },
-    include: { discordPost: true },
+    include: { discordPost: true, signups: true },
     orderBy: { startsAt: "asc" },
     take: 100,
   });
@@ -439,9 +440,6 @@ export async function runRosterAnnouncements(
     if (!published || !event.discordPost?.messageId) continue;
     const settings = raidDestinationForPost(event.discordPost);
     if (!settings) continue;
-    const selected = z
-      .array(z.object({ signupId: z.string(), offer: offerSchema }))
-      .parse(published.roster);
     const invitations = await database.foreverRaidRosterInvitation.findMany({
       where: { eventId: event.id },
     });
@@ -459,16 +457,10 @@ export async function runRosterAnnouncements(
             z.enum(eventTypes).parse(event.eventType),
             event.raidName,
           ).file,
-        signupClosed: true,
+        signupClosed: event.status !== "open" || event.signupClosesAt <= new Date(),
         cancelled: event.status === "cancelled",
-        players: selected.map((row) => ({
-          name: row.offer.character.name,
-          className: row.offer.character.className,
-          specialization: row.offer.character.specialization ?? null,
-          state:
-            invitations.find((invite) => invite.signupId === row.signupId)
-              ?.state ?? "pending",
-        })),
+        capacity: event.capacity,
+        players: rosterPlayers(event.signups, invitations),
       },
       settings,
       requestFactory(settings),

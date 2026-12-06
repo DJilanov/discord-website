@@ -13,6 +13,7 @@ import {
 import { rosterInvitationMessage } from "./roster-confirmation-ui";
 import { rosterAudienceRead } from "./roster-confirmation-access";
 import { discordText } from "./discord-format";
+import { syncPublishedRosters } from "./roster-sync";
 
 let rosterBackoffUntil = 0;
 let rosterPrivateCleanupAt = 0;
@@ -433,6 +434,7 @@ export async function runRosterNotifications(
     });
     rosterPrivateCleanupAt = Date.now();
   }
+  await syncPublishedRosters(database);
   await reconcileRosterInvitations(database);
   if (process.env.RAID_ROSTER_NEW_SENDS_ENABLED === "false") return;
   for (let count = 0; count < 10 && Date.now() >= rosterBackoffUntil; count++)

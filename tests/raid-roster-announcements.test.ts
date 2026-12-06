@@ -31,6 +31,7 @@ function roster(): RosterAnnouncement {
     deadline: new Date("2035-11-04T07:30Z"),
     signupClosed: true,
     cancelled: false,
+    capacity: 3,
     discordUrl: `https://discord.com/channels/${settings.guildId}/${settings.channelId}/1557777146854777023`,
     imageUrl: "https://example.test/images/raids/events/questing.webp",
     players: [
@@ -39,18 +40,21 @@ function roster(): RosterAnnouncement {
         className: "Warrior",
         specialization: "Protection",
         state: "pending",
+        selected: true,
       },
       {
         name: "Healer One",
         className: "Priest",
         specialization: "Holy",
         state: "confirmed",
+        selected: true,
       },
       {
         name: "Damage One",
         className: "Rogue",
         specialization: "Combat",
         state: "declined",
+        selected: false,
       },
     ],
   };

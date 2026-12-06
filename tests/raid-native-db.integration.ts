@@ -11,6 +11,7 @@ import {
 import { rosterInteraction } from "../lib/raids/roster-confirmation-interactions";
 import { rosterControl } from "../lib/raids/roster-confirmation-ui";
 import { defaultPreparation } from "../lib/raids/roster-confirmation-contracts";
+import { syncPublishedRoster } from "../lib/raids/roster-sync";
 import {
   deliverRosterNotification,
   RosterDeliveryError,
@@ -2258,12 +2259,8 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
             version: event.version,
           });
           event = await service.get(members[0], eventId);
-          await publishRoster(
-            members[0],
-            eventId,
-            { ...publication, requestKey: randomUUID(), version: event.version },
-            database,
-          );
+          assert.equal(await syncPublishedRoster(eventId, database), 1);
+          assert.equal(await syncPublishedRoster(eventId, database), 0);
           const replacement =
             await database.foreverRaidRosterInvitation.findUniqueOrThrow({
               where: { eventId_signupId: { eventId, signupId: newcomer.id } },
@@ -2287,6 +2284,165 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
             /Signups have closed/,
           );
         }
+      },
+    );
+
+    await context.test(
+      "Automatic roster synchronization preserves replies, respects pauses and renews only new or changed offers",
+      async () => {
+        const eventId = await createEvent({ admission: "open" });
+        await act(members[1], await open(eventId, members[1]), "confirm");
+        assert.equal(
+          await syncPublishedRoster(eventId, database),
+          0,
+          "The first publication still requires the leader",
+        );
+        let event = await service.get(members[0], eventId);
+        const initiallySelected = event.signups[0];
+        await service.manage(members[0], eventId, {
+          action: "admit",
+          signupId: initiallySelected.id,
+          status: "accepted",
+          version: event.version,
+        });
+        event = await service.get(members[0], eventId);
+        const publicationId = await publishRoster(
+          members[0],
+          eventId,
+          {
+            requestKey: randomUUID(),
+            version: event.version,
+            deadline: new Date(Date.parse(event.startsAt) - 3600000).toISOString(),
+            preparation: defaultPreparation(event.raidName, event.game),
+          },
+          database,
+        );
+        const invitation = (await rosterDashboard(members[0], eventId, database))
+          .invitations[0];
+        await replyToRoster(
+          members[1].discordId,
+          {
+            requestKey: randomUUID(),
+            invitationId: invitation.id,
+            version: invitation.version,
+            choice: "confirmed",
+            reason: "",
+          },
+          database,
+          async () => "member",
+        );
+        const confirmed =
+          await database.foreverRaidRosterInvitation.findUniqueOrThrow({
+            where: { id: invitation.id },
+          });
+        const priorNotifications = await database.foreverRaidNotification.count({
+          where: { invitationId: confirmed.id },
+        });
+        await act(members[2], await open(eventId, members[2]), "confirm");
+        assert.equal(
+          await syncPublishedRoster(eventId, database),
+          0,
+          "Waiting applicants do not receive roster invitations",
+        );
+        event = await service.get(members[0], eventId);
+        const newcomer = await database.foreverRaidSignup.findFirstOrThrow({
+          where: { eventId, memberId: members[2].id },
+        });
+        await service.manage(members[0], eventId, {
+          action: "admit",
+          signupId: newcomer.id,
+          status: "accepted",
+          version: event.version,
+        });
+        const priorPause = process.env.RAID_ROSTER_NEW_SENDS_ENABLED;
+        process.env.RAID_ROSTER_NEW_SENDS_ENABLED = "false";
+        try {
+          assert.equal(await syncPublishedRoster(eventId, database), 0);
+        } finally {
+          if (priorPause === undefined)
+            delete process.env.RAID_ROSTER_NEW_SENDS_ENABLED;
+          else process.env.RAID_ROSTER_NEW_SENDS_ENABLED = priorPause;
+        }
+        const sourcePublication = await database.foreverRaidRosterPublication.findUniqueOrThrow({ where: { id: publicationId } });
+        const afterReplyDeadline = new Date(sourcePublication.deadline.getTime() + 1000);
+        const concurrentUpdates = await Promise.all([
+          syncPublishedRoster(eventId, database, afterReplyDeadline),
+          syncPublishedRoster(eventId, database, afterReplyDeadline),
+        ]);
+        assert.deepEqual(concurrentUpdates.sort(), [0, 1]);
+        assert.equal(await syncPublishedRoster(eventId, database, afterReplyDeadline), 0);
+        const replacement =
+          await database.foreverRaidRosterInvitation.findUniqueOrThrow({
+            where: { eventId_signupId: { eventId, signupId: newcomer.id } },
+          });
+        const latest =
+          await database.foreverRaidRosterPublication.findUniqueOrThrow({
+            where: { id: replacement.publicationId },
+          });
+        assert.equal(latest.deadline.toISOString(), event.signupClosesAt);
+        assert.deepEqual(
+          latest.preparation,
+          defaultPreparation(event.raidName, event.game),
+        );
+        assert.equal(
+          await database.foreverRaidNotification.count({
+            where: {
+              invitationId: replacement.id,
+              kind: "invitation",
+              revision: replacement.version,
+            },
+          }),
+          1,
+        );
+        assert.deepEqual(
+          await database.foreverRaidRosterInvitation.findUniqueOrThrow({
+            where: { id: confirmed.id },
+          }),
+          confirmed,
+        );
+        assert.equal(
+          await database.foreverRaidNotification.count({
+            where: { invitationId: confirmed.id },
+          }),
+          priorNotifications,
+        );
+        event = await service.get(members[0], eventId);
+        await service.manage(members[0], eventId, {
+          action: "admit",
+          signupId: newcomer.id,
+          status: "bench",
+          version: event.version,
+        });
+        await reconcileRosterInvitations(database, { eventId });
+        assert.equal(
+          (
+            await database.foreverRaidRosterInvitation.findUniqueOrThrow({
+              where: { id: replacement.id },
+            })
+          ).state,
+          "revoked",
+        );
+        event = await service.get(members[0], eventId);
+        await service.manage(members[0], eventId, {
+          action: "admit",
+          signupId: newcomer.id,
+          status: "accepted",
+          version: event.version,
+        });
+        assert.equal(await syncPublishedRoster(eventId, database), 1);
+        const renewed =
+          await database.foreverRaidRosterInvitation.findUniqueOrThrow({
+            where: { id: replacement.id },
+          });
+        assert.equal(renewed.version, replacement.version + 1);
+        assert.equal(renewed.state, "pending");
+        await database.foreverRaidEvent.update({
+          where: { id: eventId },
+          data: { status: "locked" },
+        });
+        assert.equal(await syncPublishedRoster(eventId, database), 0);
+        const fixtureInvitations = await database.foreverRaidRosterInvitation.findMany({ where: { eventId }, select: { id: true } });
+        await database.foreverRaidNotification.updateMany({ where: { invitationId: { in: fixtureInvitations.map((row) => row.id) }, status: "pending" }, data: { status: "cancelled" } });
       },
     );
 
