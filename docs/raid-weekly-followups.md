@@ -61,6 +61,14 @@ isolated Prisma client and applying the migration. Keep existing session secrets
 and shared data. Database changes are additive; rollback code without restoring
 an older database over newly saved operations.
 
+On production, run migrations as the existing database owner, verify all earlier
+migration checksums, and record `041_raid_followups` in `ForeverMigration` in the
+same transaction. The normal website account intentionally cannot create foreign
+keys against owner-managed raid tables. Keep ownership consistent and grant only
+`SELECT`, `INSERT` and `UPDATE` on the two new tables to the existing web/raid
+worker role, as listed in `deploy/raids-grants.sql`. Do not give the runtime
+account migration-owner or superuser privileges.
+
 ## Verification
 
 - `tsx --test tests/raid-followup.test.ts`: dates/DST, copied settings, offered

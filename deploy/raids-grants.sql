@@ -8,3 +8,4 @@ GRANT SELECT, INSERT, DELETE ON "ForeverRaidInteraction" TO forever_web;
 GRANT SELECT, INSERT, UPDATE ON "ForeverRaidDiscordPost" TO forever_web;
 GRANT SELECT, INSERT, UPDATE ON "ForeverRaidDiscordMirror" TO forever_web;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "ForeverRaidNativeDraft", "ForeverRaidNativeWork" TO forever_web;
+GRANT SELECT, INSERT, UPDATE ON "ForeverRaidFollowup", "ForeverRaidFollowupInvitation" TO forever_web;
