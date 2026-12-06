@@ -2283,6 +2283,24 @@ test("Repeated roster drags between populated parties save without crashing Reac
     page.getByRole("region", { name: `Group ${index + 1}`, exact: true });
   const player = (index: number, name: string): Locator =>
     group(index).locator(".raid-party-player").filter({ hasText: name });
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 1100 });
+    const cardsFit = await page.locator(".raid-party-player").evaluateAll((cards) => cards.every((card) => {
+      const identity = card.querySelector(".raid-roster-identity > div")!.getBoundingClientRect();
+      const controls = card.querySelector(".raid-party-player-controls")!.getBoundingClientRect();
+      const main = card.querySelector(".raid-party-player-main")!.getBoundingClientRect();
+      const bounds = card.getBoundingClientRect();
+      return identity.width >= 140 && controls.top >= main.bottom && controls.right <= bounds.right;
+    }));
+    expect(cardsFit, `Player labels and controls fit at ${width}px`).toBe(true);
+  }
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await page.locator(".raid-party-grid").screenshot({ path: "artifacts/roster-cards-desktop.png" });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
+  await group(0).screenshot({ path: "artifacts/roster-cards-mobile.png" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 1100 });
   await expect(player(0, "Drag Alpha").locator(".raid-discord-identity")).toHaveText("Synthetic nickname 61");
   await expect(player(0, "Drag Alpha").locator(".raid-discord-identity")).toHaveAttribute("href", "https://discord.com/users/1556000000000000061");
   await handle.dragTo(player(1, "Drag Gamma"));
@@ -2363,6 +2381,14 @@ test("Repeated roster drags between populated parties save without crashing Reac
   await expect(handle).toBeEnabled();
   await page.reload();
   await expect(group(1)).toContainText("Drag Alpha");
+  await page.getByRole("button", { name: "Bench Drag Gamma", exact: true }).click();
+  const bench = page.getByRole("region", { name: "Bench", exact: true });
+  await expect(bench).toContainText("Drag Gamma");
+  await page.setViewportSize({ width: 390, height: 900 });
+  await expect(bench.getByRole("button", { name: "Edit Drag Gamma's class and spec" })).toBeVisible();
+  expect(await bench.locator(".raid-roster-identity > div").evaluate((node) => node.getBoundingClientRect().width)).toBeGreaterThan(220);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await bench.screenshot({ path: "artifacts/roster-cards-bench-mobile.png" });
   expect(errors).toEqual([]);
 });
 

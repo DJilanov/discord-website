@@ -831,12 +831,18 @@ label.raid-form {
 }
 .raid-discord-identity {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 4px;
   margin: 3px 0;
   color: var(--muted);
   font-size: 11px;
   overflow-wrap: anywhere;
+}
+.raid-discord-identity .raid-discord-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .raid-discord-identity svg {
   flex-shrink: 0;
@@ -1375,6 +1381,25 @@ label.raid-form {
   border-radius: 4px;
   background: var(--panel);
 }
+.raid-visual-roster .raid-roster > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.raid-visual-roster .raid-roster .raid-roster-identity {
+  gap: 10px;
+}
+.raid-visual-roster .raid-roster .raid-roster-identity > div { flex: 1; }
+.raid-visual-roster .raid-roster .raid-roster-actions {
+  width: 100%;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.raid-visual-roster .raid-roster-actions .raid-edit-signup {
+  margin: 0 auto 0 0;
+}
+.raid-visual-roster .raid-role-label svg { width: 13px; height: 13px; }
 .raid-roster-group .raid-roster li {
   flex-direction: column;
   gap: 12px;
@@ -1537,15 +1562,16 @@ label.raid-form {
   list-style: none;
 }
 .raid-party-player {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  align-items: start;
+  gap: 10px 8px;
   min-width: 0;
   min-height: 66px;
-  padding: 9px 8px;
+  padding: 12px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--raid-class-color);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--panel);
   transition:
     opacity 120ms ease,
@@ -1555,17 +1581,22 @@ label.raid-form {
 .raid-party-player:hover {
   background: var(--panel-hover);
 }
+.raid-party-player:not(.is-editable) {
+  grid-template-columns: minmax(0, 1fr);
+}
 .raid-party-player.is-dragging {
   z-index: 3;
   opacity: 0.55;
   border-color: var(--gold);
 }
 .raid-drag-handle {
+  grid-column: 2;
+  grid-row: 1;
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  min-width: 32px;
-  height: 42px;
+  width: 28px;
+  min-width: 28px;
+  height: 32px;
   padding: 0;
   border: 0;
   border-radius: 3px;
@@ -1583,12 +1614,25 @@ label.raid-form {
   cursor: grabbing;
 }
 .raid-party-player-main {
-  flex: 1;
+  grid-column: 1;
+  grid-row: 1;
   min-width: 0;
 }
 .raid-party-player .raid-roster-identity {
-  align-items: center;
+  align-items: start;
+  gap: 10px;
 }
+.raid-party-player .raid-roster-identity > div { flex: 1; }
+.raid-party-player .raid-roster-identity strong { font-size: 13px; line-height: 1.4; }
+.raid-party-player .raid-player-spec { margin-top: 5px; }
+.raid-party-player .raid-roster-identity .raid-role-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  text-transform: capitalize;
+}
+.raid-party-player .raid-role-label svg { width: 13px; height: 13px; }
 .raid-party-player .raid-roster-identity strong,
 .raid-party-player .raid-roster-identity span,
 .raid-party-player .raid-roster-identity small {
@@ -1601,16 +1645,20 @@ label.raid-form {
   font-size: 11px;
 }
 .raid-party-player-controls {
+  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
+.raid-party-player-controls label { flex: 1; min-width: 0; }
+.raid-party-player-controls .raid-edit-signup { flex-shrink: 0; margin: 0; }
 .raid-move-select {
-  width: 84px;
+  width: 100%;
   min-width: 0;
   padding: 7px 22px 7px 7px;
-  font-size: 10px;
+  font-size: 11px;
 }
 .raid-party-empty {
   display: flex;
@@ -2153,16 +2201,16 @@ label.raid-form {
   }
   .raid-party-player {
     align-items: stretch;
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 1fr) 40px;
   }
   .raid-drag-handle {
     width: 40px;
     min-width: 40px;
-    height: 48px;
+    height: 40px;
   }
   .raid-party-player-controls {
     width: 100%;
-    padding-left: 48px;
+    padding-left: 0;
   }
   .raid-party-player-controls label,
   .raid-move-select {

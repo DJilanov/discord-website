@@ -92,15 +92,13 @@ function findParty(ids: PartyIdMap, signupId: string): string | null {
 function rosterIdentity(
   signup: SignupView,
   event: EventView,
-  onEditSignup: (signup: SignupView) => void,
-  busy: boolean,
-  open: boolean,
 ): React.JSX.Element {
   return (
     <div className="raid-roster-identity">
       <CharacterPortrait
         className={signup.character.className}
         specialization={signup.character.specialization}
+        compact
       />
       <div>
         <strong
@@ -115,14 +113,14 @@ function rosterIdentity(
             href={`https://discord.com/users/${signup.discord.id}`}
             target="_blank"
             rel="noopener noreferrer"
-            title={signup.discord.username ? `Discord: @${signup.discord.username}` : "Open Discord profile"}
+            title={signup.discord.username ? `${signup.discord.displayName || "Discord"} (@${signup.discord.username})` : "Open Discord profile"}
             aria-label={`Open ${signup.character.name}'s Discord profile${signup.discord.username ? ` (@${signup.discord.username})` : ""}`}
           >
             <MessageCircle size={12} aria-hidden="true" />
-            {signup.discord.displayName || signup.discord.username || "Discord profile"}
+            <span className="raid-discord-name">{signup.discord.displayName || signup.discord.username || "Discord profile"}</span>
           </a>
         )}
-        <span>
+        <span className="raid-player-spec">
           {signup.character.specialization
             ? `${signup.character.specialization} · `
             : ""}
@@ -130,20 +128,8 @@ function rosterIdentity(
         </span>
         <span className="raid-role-label">
           <RoleIcon role={signup.role} />
-          {signup.role === "participant" ? "Participant" : signup.role}
+          {signup.role === "participant" ? "Participant" : signup.role === "damage" ? "DPS" : signup.role}
         </span>
-        {event.isOrganizer && open && (
-          <button
-            type="button"
-            className="raid-edit-signup"
-            aria-label={`Edit ${signup.character.name}'s class and spec`}
-            disabled={busy}
-            onClick={() => onEditSignup(signup)}
-          >
-            <Pencil size={12} aria-hidden="true" />
-            Class / spec
-          </button>
-        )}
         {signup.needsAcknowledgement && (
           <small className="raid-policy-pending">
             {signup.imported
@@ -170,6 +156,20 @@ function rosterIdentity(
         )}
       </div>
     </div>
+  );
+}
+
+function EditSignupButton({ signup, busy, onEdit }: {
+  signup: SignupView;
+  busy: boolean;
+  onEdit: (signup: SignupView) => void;
+}): React.JSX.Element {
+  return (
+    <button type="button" className="raid-edit-signup"
+      aria-label={`Edit ${signup.character.name}'s class and spec`}
+      disabled={busy} onClick={() => onEdit(signup)}>
+      <Pencil size={12} aria-hidden="true" /> Class / spec
+    </button>
   );
 }
 
@@ -209,7 +209,7 @@ function SortableRosterEntry({
   return (
     <li
       ref={ref}
-      className={`raid-party-player${isDragSource ? " is-dragging" : ""}`}
+      className={`raid-party-player${editable ? " is-editable" : ""}${isDragSource ? " is-dragging" : ""}`}
       style={
         {
           "--raid-class-color": classArtwork[signup.character.className].color,
@@ -229,10 +229,11 @@ function SortableRosterEntry({
         </button>
       )}
       <div className="raid-party-player-main">
-        {rosterIdentity(signup, event, onEditSignup, busy, canAdmit)}
+        {rosterIdentity(signup, event)}
       </div>
       {editable && (
         <div className="raid-party-player-controls">
+          {canAdmit && <EditSignupButton signup={signup} busy={busy} onEdit={onEditSignup} />}
           <label>
             <span className="sr-only">Move {signup.character.name}</span>
             <select
@@ -474,8 +475,9 @@ function WaitingEntry({
         } as RosterStyle
       }
     >
-      {rosterIdentity(signup, event, onEditSignup, busy, open)}
+      {rosterIdentity(signup, event)}
       <div className="raid-roster-actions">
+        {event.isOrganizer && open && <EditSignupButton signup={signup} busy={busy} onEdit={onEditSignup} />}
         <span className={`raid-badge ${signup.status}`}>
           {signupStatusLabel(signup.status)}
         </span>

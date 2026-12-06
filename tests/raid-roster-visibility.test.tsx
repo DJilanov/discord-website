@@ -160,7 +160,7 @@ test("Discord names and profile links appear beside characters in parties and wa
     const link = $(".raid-discord-identity");
     assert.equal(link.text(), "Mitch");
     assert.equal(link.attr("href"), "https://discord.com/users/353938206640570378");
-    assert.equal(link.attr("title"), "Discord: @mitch_0365");
+    assert.equal(link.attr("title"), "Mitch (@mitch_0365)");
     assert.match(link.attr("aria-label") || "", /Test Druid/);
     assert.match(link.attr("rel") || "", /noopener/);
   }
