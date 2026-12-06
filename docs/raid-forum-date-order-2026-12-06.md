@@ -2,6 +2,12 @@
 
 ## Live behavior
 
+The Forever forum defaults to **Date Posted** (`default_sort_order: 1`).
+Replies and roster updates do not reorder its cards under that sort. Cards
+follow newest-created-first order; chronological raid navigation is provided by
+the pinned schedule. Discord has no custom raid-date comparator or frozen
+manual order. Members can still choose their own sort in the Discord client.
+
 Both raid forums now have a pinned **Upcoming raids · Closest first · How to
 sign up** post. The existing pinned guide and message IDs are retained:
 
@@ -77,12 +83,12 @@ The pinned posts remain usable snapshots until synchronization resumes.
 Run mutations as the `wowforever` service user (999:995). The live state remains
 owned by that user with mode 0600. Private operation files are excluded from Git.
 
-## Follow-up: individual Forever cards
+## Earlier follow-up: individual Forever cards using activity
 
 The owner clarified that the cards themselves must appear closest first in
 forum `1565932273944231957`. A pinned index alone was insufficient.
 
-The forum default is now **Recent Activity** (`default_sort_order: 0`). A single
+The forum default was changed to **Recent Activity** (`default_sort_order: 0`). A single
 schedule confirmation was added to each of the nine existing raid threads, in
 reverse start-time order. Each note includes the actual member-local start,
 raid leader and signup instructions. All nine notes use empty allowed mentions
@@ -108,13 +114,38 @@ retained. Canonical raid settings and signup rows were compared immediately
 before and after the operation and were identical. The existing pinned guide
 remains pinned. TBC's native card sorting was not changed by this follow-up.
 
-This is an activity-based arrangement, not a persistent custom date comparator.
-New replies can move a raid card to the top again. Discord clients that retain
-an explicitly selected creation sort need **Sort → Recent Activity** once.
-The pinned index remains the automatically maintained chronological reference.
+That was an activity-based arrangement, not a persistent custom date comparator.
+New replies could move a raid card to the top again. It has been superseded by
+the stable creation-order default below. The pinned index remains the
+automatically maintained chronological reference.
 
 Private preview, before snapshot, per-note creation receipts, nonce recovery
 guards and verified ordering are under
 `.data/raid-forum-order-20261206/cards/`. The one-off operation does not change
 application code or require restarting any application. A repeat with the same
 receipt cannot post duplicate notes; later activity is reported for review.
+
+## Current follow-up: stable cards and chronological pinned schedule
+
+The owner chose stable cards after activity updates disturbed the earlier
+arrangement. Only Forever forum `1565932273944231957` was patched from
+`default_sort_order: 0` to `1` using the existing authenticated operator client.
+The operation rechecked the destination before writing and compared all parsed
+forum settings after writing; only the sort default changed. Permissions, topic,
+tags, layout, parent, position and inactivity settings were preserved.
+
+Live readback verified that the existing guide `1565932275265441916` remains
+pinned, the calendar worker is current, and all nine upcoming raid links and
+timestamps match its maintained schedule in ascending start-time order. No
+threads were recreated, messages posted, signups written, or applications
+restarted. TBC was not changed. The setup command already creates raid forums
+with this default; no application code or deployment was needed.
+
+Members who explicitly selected Recent Activity should choose
+**Sort → Date Posted** once. This is a channel default, not a restriction on
+members' personal sort choices. New posts appear by their creation time, so the
+pinned schedule is the authoritative closest-first view.
+
+Private before snapshots and API readback evidence are under
+`.data/raid-forum-stable-20261206/` on the host. A rollback, if requested, changes
+only `default_sort_order`; it does not restore old roster or schedule records.
