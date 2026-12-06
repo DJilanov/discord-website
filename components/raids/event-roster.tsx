@@ -8,6 +8,7 @@ import {
   Check,
   GripVertical,
   Lightbulb,
+  MessageCircle,
   Pencil,
   ShieldAlert,
   Sparkles,
@@ -108,6 +109,19 @@ function rosterIdentity(
           {signup.character.name}
           {signup.isMine ? " (you)" : ""}
         </strong>
+        {signup.discord && (
+          <a
+            className="raid-discord-identity"
+            href={`https://discord.com/users/${signup.discord.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={signup.discord.username ? `Discord: @${signup.discord.username}` : "Open Discord profile"}
+            aria-label={`Open ${signup.character.name}'s Discord profile${signup.discord.username ? ` (@${signup.discord.username})` : ""}`}
+          >
+            <MessageCircle size={12} aria-hidden="true" />
+            {signup.discord.displayName || signup.discord.username || "Discord profile"}
+          </a>
+        )}
         <span>
           {signup.character.specialization
             ? `${signup.character.specialization} · `

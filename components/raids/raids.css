@@ -829,6 +829,23 @@ label.raid-form {
 .raid-roster-identity > div {
   min-width: 0;
 }
+.raid-discord-identity {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 3px 0;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.raid-discord-identity svg {
+  flex-shrink: 0;
+}
+.raid-discord-identity:hover,
+.raid-discord-identity:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+}
 .raid-roster strong,
 .raid-roster span,
 .raid-roster small {

@@ -325,6 +325,11 @@ export interface CatalogView {
   items: CatalogItem[];
 }
 export interface SignupView {
+  discord?: {
+    id: string;
+    displayName: string | null;
+    username: string | null;
+  };
   rosterDirectMessages?: boolean;
   attendanceReply?: string;
   id: string;

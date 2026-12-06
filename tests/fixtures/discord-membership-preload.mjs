@@ -78,7 +78,13 @@ globalThis.fetch = async (input, init) => {
     return id === "1556000000000000064"
       ? Response.json({ code: 10007 }, { status: 404 })
       : Response.json({
-          user: { id, bot: id === "1556000000000000063" },
+          user: {
+            id,
+            username: `synthetic_${id}`,
+            global_name: "Synthetic Discord member",
+            bot: id === "1556000000000000063",
+          },
+          nick: `Synthetic nickname ${id?.slice(-2)}`,
           roles: [],
         });
   if (kind === "roles")

@@ -2283,6 +2283,8 @@ test("Repeated roster drags between populated parties save without crashing Reac
     page.getByRole("region", { name: `Group ${index + 1}`, exact: true });
   const player = (index: number, name: string): Locator =>
     group(index).locator(".raid-party-player").filter({ hasText: name });
+  await expect(player(0, "Drag Alpha").locator(".raid-discord-identity")).toHaveText("Synthetic nickname 61");
+  await expect(player(0, "Drag Alpha").locator(".raid-discord-identity")).toHaveAttribute("href", "https://discord.com/users/1556000000000000061");
   await handle.dragTo(player(1, "Drag Gamma"));
   await page
     .getByRole("combobox", { name: "Move Drag Alpha to group", exact: true })

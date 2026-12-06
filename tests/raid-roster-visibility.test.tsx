@@ -136,3 +136,32 @@ test("An organizer sees an advisory warning when selected tanks exceed their tar
     }
   }
 });
+
+test("Discord names and profile links appear beside characters in parties and waiting lists", (): void => {
+  for (const status of ["registered", "accepted"]) {
+    const event = rosterFixture();
+    event.signups[0].status = status;
+    event.signups[0].discord = {
+      id: "353938206640570378",
+      displayName: "Mitch",
+      username: "mitch_0365",
+    };
+    const markup = renderToStaticMarkup(
+      <EventRoster
+        event={event}
+        roster={summarizeEventRoster(event.signups, event.capacity, event.roleCaps, true)}
+        open
+        busy={false}
+        onAdmit={(): void => {}}
+        onSaveLayout={async (): Promise<boolean> => true}
+      />,
+    );
+    const $ = load(markup);
+    const link = $(".raid-discord-identity");
+    assert.equal(link.text(), "Mitch");
+    assert.equal(link.attr("href"), "https://discord.com/users/353938206640570378");
+    assert.equal(link.attr("title"), "Discord: @mitch_0365");
+    assert.match(link.attr("aria-label") || "", /Test Druid/);
+    assert.match(link.attr("rel") || "", /noopener/);
+  }
+});
