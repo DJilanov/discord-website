@@ -88,3 +88,25 @@ Before/after evidence, source hashes, test output and activation/rollback
 profiles are private under `.data/roster-auto-sync-20261206/` on the server.
 Rollback changes only the worker process profile; preserve new invitations,
 responses, publications and delivery receipts already written to shared state.
+
+## Public roster cleanup
+
+Commit `201d5f6` hides declined and removed players on published Discord cards.
+Only Confirmed and Waiting groups remain on the attendance card. Displayed
+players determine its confirmation total; original attendance records remain
+available to the organizer. The published signup card applies the same exclusion.
+
+All 58 focused tests passed locally and in the Linux candidate, along with scoped
+strict TypeScript and local ESLint. The Linux tests use
+`FOREVER_RAIDS_NATIVE_ENABLED=false` for the existing website-button fixture;
+native-control tests explicitly exercise both flag values. The first run with
+production's native flag failed that legacy fixture. No production flag changed.
+
+Only the raid worker moved to `roster-current-only-worker-20261206-r1`; web and
+calendar retained their PIDs. Live readback verified both existing DJ message IDs
+now exclude Bonkschmonk and retain Windfurrious, with 5/10 confirmed. Signup rows,
+seat positions, event version and all invitation states, versions and terms were
+unchanged. No attendance request was resent for this presentation change.
+Private before/after evidence and rollback profiles are under
+`.data/roster-current-only-20261206/` on the host. Runtime state and dependencies
+retain the same links documented above.
