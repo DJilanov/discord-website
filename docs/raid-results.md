@@ -72,6 +72,10 @@ outcome. Preserve this directory across releases; web and raid worker must share
 the same binding. Draft/published image objects live in the existing private
 storage backend, not the result configuration directory.
 
+Discord may return permission overwrites in a different order between reads.
+Setup compares their canonical order; actual permission, parent or identity
+changes still stop creation for review.
+
 The upload reverse proxy must allow at least 21 MB for the result endpoint.
 Neither application dependencies nor authentication settings need to change.
 
@@ -100,3 +104,43 @@ additive migration. Preserve each worker's durable state links and use an isolat
 generated Prisma client; do not regenerate dependencies underneath live processes.
 Rollback application profiles only. Keep the migration, published results and
 new signups instead of restoring an old database or delivery ledger.
+
+## Production release — December 6, 2026
+
+The live gallery is [Passed raids](https://discord.com/channels/1411533815356194968/1579191867843813380).
+Its [pinned summary](https://discord.com/channels/1411533815356194968/1579191869932568751)
+starts at zero documented clears. The first real full-clear publication will
+exercise live result delivery; no fabricated clear was published to test it.
+
+Application commits `a95c7f2`, `eaa3223` and `017c29b` provide the feature and
+the setup/request-guard compatibility fixes. The active web, raid worker and
+calendar releases are respectively `raid-results-web-20261206-r1`,
+`raid-results-worker-20261206-r1` and `raid-results-calendar-20261206-r1` under
+`/home/wow-forever-discord-source-releases`. Each has a source manifest; the
+calendar preserves its previously deployed native-signup integration.
+
+The database owner applied migration 040 and registered its checksum in
+`ForeverMigration`. The application role retains its existing permissions and
+has SELECT, INSERT and UPDATE on the new result table. It was not granted schema
+ownership. Future migration runs should recognize the existing checksum, not
+reapply the SQL.
+
+Web/calendar share `/home/wow-forever-discord/.data/raid-results`.
+The raid worker retains its separate roster delivery state and links only its
+`raid-results` directory to that binding. Preserve both roots and the generated
+Prisma dependency overlay. Its remaining package symlinks still depend on the
+`f0686674302cc93d7e579c15dcd15e0a081f16e6` dependency release; cleanup must retain
+that release while referenced. The reverse proxy allows 21 MB uploads.
+
+Validation passed: the Linux production build, 107 focused release tests,
+11 disposable PostgreSQL checks, 12 isolated browser checks (including mobile,
+accessibility and publication), and five public production browser checks.
+The broader release test suite runs with `FOREVER_RAIDS_ACCESS_MODE=pilot` in its
+test process so existing pilot-routing fixtures do not inherit production member
+routing. No production access setting was changed. All nine upcoming events and
+their signup/seat records matched the pre-deployment snapshot. Test services and
+the disposable database were removed after validation.
+
+Private deployment receipts and check logs are in
+`.data/raid-results-20261206` on the server. They are operational records, not
+public result content. Other PM2 applications were left running.
