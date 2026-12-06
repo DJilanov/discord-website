@@ -73,6 +73,7 @@ export function raidingClient(
       route: string,
       method: DiscordMethod = "GET",
       body?: unknown,
+      recheck?: () => Promise<void>,
     ): Promise<unknown> {
       const channelMatch = /^\/channels\/([1-9]\d{16,19})(.*)$/.exec(route);
       const channel = channelMatch?.[1];
@@ -222,6 +223,7 @@ export function raidingClient(
         }
       }
       for (let attempt = 0; attempt < 3; attempt++) {
+        await recheck?.();
         let response: Response;
         try {
           response = await requestFetch(`https://discord.com/api/v10${route}`, {

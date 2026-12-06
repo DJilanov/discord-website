@@ -160,6 +160,7 @@ export type RaidingRequest = (
   route: string,
   method?: DiscordMethod,
   body?: unknown,
+  recheck?: () => Promise<void>,
 ) => Promise<unknown>;
 
 export const discordMessageSchema = z.object({
