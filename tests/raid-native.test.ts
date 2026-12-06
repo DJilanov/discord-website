@@ -112,7 +112,7 @@ function panel(
   );
 }
 
-test("Published rosters close signup panels and expose public attendance labels before the original deadline", (): void => {
+test("Published rosters keep replacement signups open and protect selected players' attendance", (): void => {
   const value: EventView = {
     ...event,
     rosterPublished: true,
@@ -123,7 +123,8 @@ test("Published rosters close signup panels and expose public attendance labels 
     ],
   };
   const text = JSON.stringify(discordEventPanel(value, "https://example.test"));
-  assert.match(text, /Signups closed/);
+  assert.doesNotMatch(text, /Signups closed/);
+  assert.match(text, /Replacement signups/);
   assert.match(text, /Waiting/);
   assert.match(text, /Confirmed/);
   assert.match(text, /Declined/);
@@ -147,7 +148,45 @@ test("Published rosters close signup panels and expose public attendance labels 
           !control.disabled,
       ),
   );
+  const newcomer = panel("signup", {
+    ...value,
+    signups: value.signups.map((row) => ({ ...row, isMine: false })),
+  });
+  assert(
+    newcomer.components
+      .flatMap<NativeButton | NativeSelect>((row) => row.components)
+      .some(
+        (item) =>
+          item.type === 2 && item.label === "Confirm signup" && !item.disabled,
+      ),
+  );
+  assert.match(newcomer.embeds[0].description!, /does not confirm a seat/);
 });
+
+test("Published replacement signup controls respect the deadline and final lock", (): void => {
+  for (const change of [
+    { signupClosesAt: "2000-01-01T00:00:00Z" },
+    { status: "locked", locked: true },
+  ]) {
+    const closed = { ...event, ...change, rosterPublished: true };
+    const text = JSON.stringify(
+      discordEventPanel(closed, "https://example.test"),
+    );
+    assert.match(text, /Signups closed/);
+    const native = panel("signup", closed);
+    assert(
+      !native.components
+        .flatMap<NativeButton | NativeSelect>((row) => row.components)
+        .some(
+          (item) =>
+            item.type === 2 &&
+            item.label === "Confirm signup" &&
+            !item.disabled,
+        ),
+    );
+  }
+});
+
 test("First signup separates saved character setup from explicit raid confirmation", (): void => {
   const setup = panel("signup", event, []);
   assert.equal(setup.embeds[0].title, "Step 1 of 2 · Your character");

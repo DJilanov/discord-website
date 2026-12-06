@@ -1660,7 +1660,9 @@ export function RaidDetail({
   const now = useRaidClock(initialNow);
   const rosterOpen =
     event.status === "open" && new Date(event.signupClosesAt).getTime() > now;
-  const signupOpen = rosterOpen && !event.rosterPublished;
+  const signupOpen = rosterOpen;
+  const canEditSignup =
+    signupOpen && !(event.rosterPublished && mine?.status === "accepted");
   const canBuildRoster =
     event.isOrganizer &&
     definition.combatRoles &&
@@ -1724,7 +1726,7 @@ export function RaidDetail({
                 {editing ? "Close editor" : "Edit event"}
               </button>
             )}
-            {signupOpen && <SignupImport event={event} />}
+            {signupOpen && !event.rosterPublished && <SignupImport event={event} />}
           </div>
         )}
       </div>
@@ -2198,16 +2200,26 @@ export function RaidDetail({
             </p>
           )}
           <p className="raid-signup-deadline">
-            {event.rosterPublished
-              ? "Roster published · signups closed. "
-              : "Signups close "}
-            {!event.rosterPublished && (
-              <time dateTime={event.signupClosesAt}>
-                {event.signupCloseLabel}
-              </time>
-            )}
+            {signupOpen && event.rosterPublished
+              ? "Roster invitations sent. Replacement signups remain open until "
+              : signupOpen ? "Signups close " : "Signups closed "}
+            <time dateTime={event.signupClosesAt}>
+              {event.signupCloseLabel}
+            </time>
           </p>
-          {signupOpen ? (
+          {signupOpen && event.rosterPublished && (
+            <p className="fine-print">
+              New applicants wait for the leader to select them. Signing up does
+              not confirm a seat or replace anyone already selected.
+            </p>
+          )}
+          {signupOpen && !canEditSignup && (
+            <p className="fine-print">
+              Your roster place is published. Use attendance confirmation to
+              confirm or decline; contact the leader for character or role changes.
+            </p>
+          )}
+          {canEditSignup ? (
             matching.length ? (
               <form
                 className="raid-form"
@@ -2390,9 +2402,9 @@ export function RaidDetail({
                 </Link>
               </p>
             )
-          ) : (
+          ) : !signupOpen ? (
             <p className="muted">Signups closed.</p>
-          )}
+          ) : null}
           {mine && event.status === "open" && (
             <button
               className="button secondary"

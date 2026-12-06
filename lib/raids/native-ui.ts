@@ -110,7 +110,7 @@ export function renderNativePanel(
   const definition = eventTypeDefinitions[event.eventType];
   const signupOpen =
     event.status === "open" &&
-    !event.rosterPublished &&
+    !(event.rosterPublished && mine?.status === "accepted") &&
     Date.parse(event.signupClosesAt) > Date.now();
   const rosterChangesOpen =
     event.status === "open" && Date.parse(event.signupClosesAt) > Date.now();
@@ -127,6 +127,10 @@ export function renderNativePanel(
   const components: NativeRow[] = [];
   let title = "My signup";
   let description = `**${discordText(event.title, 120)}**\n${scope}\n${event.timeLabel}\n\n`;
+  if (event.rosterPublished && rosterChangesOpen)
+    description += mine?.status === "accepted"
+      ? "Your roster place is published. Use attendance confirmation to confirm or decline; contact the leader for character or role changes.\n\n"
+      : "Signups remain open for replacements until the signup deadline. The leader selects the roster; signing up does not confirm a seat.\n\n";
   if (state.mode === "closed")
     return nativeError(
       notice ||

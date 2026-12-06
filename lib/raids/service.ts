@@ -155,9 +155,15 @@ async function clock(client: Transaction): Promise<Date> {
 async function requireSignupOpen(
   client: Transaction,
   event: { id: string; signupClosesAt: Date },
+  options: { allowPublishedRoster?: boolean } = {},
 ): Promise<void> {
-  if ((await clock(client)) >= event.signupClosesAt ||
-    await client.foreverRaidRosterPublication.findFirst({ where: { eventId: event.id }, select: { id: true } }))
+  if (
+    (await clock(client)) >= event.signupClosesAt ||
+    (!options.allowPublishedRoster &&
+      await client.foreverRaidRosterPublication.findFirst({
+        where: { eventId: event.id }, select: { id: true },
+      }))
+  )
     throw new HttpError(409, "Signups have closed.");
 }
 async function lockedEvent(
@@ -1178,7 +1184,7 @@ export function raidService(
         const event = await lockedEvent(client, id);
         authorize(event, member);
         requireOpen(event);
-        await requireSignupOpen(client, event);
+        await requireSignupOpen(client, event, { allowPublishedRoster: true });
         if (
           (event.policyRevision > 0 || input.policyChecksum !== undefined) &&
           input.policyChecksum !== eventPolicyChecksum(event)
@@ -1241,6 +1247,16 @@ export function raidService(
           sameBuild &&
           old.role === input.role;
         if (sameSignup && old.policyChecksum === policyChecksum) return;
+        const rosterPublished = Boolean(
+          await client.foreverRaidRosterPublication.findFirst({
+            where: { eventId: id }, select: { id: true },
+          }),
+        );
+        if (rosterPublished && old?.status === "accepted")
+          throw new HttpError(
+            409,
+            "Your roster place is published. Use attendance confirmation to confirm or decline, or contact the leader to change your character or role.",
+          );
         const available = seatAvailable(
           event.signups,
           input.role,
@@ -1254,7 +1270,7 @@ export function raidService(
             ? input.attendance
             : event.admission === "open"
               ? "registered"
-              : event.admission === "approval"
+              : event.admission === "approval" || rosterPublished
                 ? "pending"
                 : available
                   ? "accepted"

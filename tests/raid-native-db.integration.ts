@@ -2144,8 +2144,7 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
         assert.equal(published.rosterPublished, true);
         assert.equal(published.signupClosesAt, event.signupClosesAt);
         assert.equal(published.policyChecksum, event.policyChecksum);
-        await assert.rejects(
-          service.signup(members[0], eventId, {
+        await service.signup(members[0], eventId, {
             acknowledge: true,
             policyChecksum: published.policyChecksum,
             characterId: (await service.characters(members[0])).find(
@@ -2153,9 +2152,14 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
             )!.id,
             role: "damage",
             specialization: "Fury",
-          }),
-          /Signups have closed/,
-        );
+          });
+        const applicant = await database.foreverRaidSignup.findFirstOrThrow({ where: { eventId, memberId: members[0].id } });
+        assert.equal(applicant.status, "pending", "Published automatic admission must wait for leader selection");
+        await assert.rejects(service.previewSignups(members[0], eventId, "{}"), /Signups have closed/);
+        await assert.rejects(service.signup(members[1], eventId, {
+          acknowledge: true, policyChecksum: published.policyChecksum, characterId: signup.characterId,
+          role: "tank", specialization: "Protection",
+        }), /Your roster place is published/);
         assert.deepEqual(
           await database.foreverRaidSignup.findUniqueOrThrow({
             where: { id: signup.id },
@@ -2188,6 +2192,104 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
         assert.ok(acknowledged.acknowledgedAt);
       },
     );
+    await context.test(
+      "Declined attendance leaves replacement applications open across all admission modes",
+      async () => {
+        for (const admission of ["automatic", "approval", "open"] as const) {
+          const eventId = await createEvent({ admission });
+          await act(members[1], await open(eventId, members[1]), "confirm");
+          let event = await service.get(members[0], eventId);
+          const chosen = event.signups.find((signup) => signup.isMine === false)!;
+          if (chosen.status !== "accepted") {
+            await service.manage(members[0], eventId, {
+              action: "admit",
+              signupId: chosen.id,
+              status: "accepted",
+              version: event.version,
+            });
+            event = await service.get(members[0], eventId);
+          }
+          const publication = {
+            requestKey: randomUUID(),
+            version: event.version,
+            deadline: new Date(Date.parse(event.startsAt) - 3600000).toISOString(),
+            preparation: defaultPreparation(event.raidName, event.game),
+          };
+          await publishRoster(members[0], eventId, publication, database);
+          const invitation = (await rosterDashboard(members[0], eventId, database))
+            .invitations[0];
+          await replyToRoster(
+            members[1].discordId,
+            {
+              requestKey: randomUUID(),
+              invitationId: invitation.id,
+              version: invitation.version,
+              choice: "declined",
+              reason: "Cannot attend",
+            },
+            database,
+            async () => "member",
+          );
+          await act(members[2], await open(eventId, members[2]), "confirm");
+          event = await service.get(members[0], eventId);
+          const newcomer = await database.foreverRaidSignup.findFirstOrThrow({
+            where: { eventId, memberId: members[2].id },
+          });
+          assert.equal(
+            newcomer.status,
+            admission === "open" ? "registered" : "pending",
+          );
+          assert.equal(
+            event.signups.filter((signup) => signup.status === "accepted").length,
+            0,
+          );
+          assert.equal(
+            (
+              await database.foreverRaidRosterInvitation.findUniqueOrThrow({
+                where: { id: invitation.id },
+              })
+            ).state,
+            "declined",
+          );
+          await service.manage(members[0], eventId, {
+            action: "admit",
+            signupId: newcomer.id,
+            status: "accepted",
+            version: event.version,
+          });
+          event = await service.get(members[0], eventId);
+          await publishRoster(
+            members[0],
+            eventId,
+            { ...publication, requestKey: randomUUID(), version: event.version },
+            database,
+          );
+          const replacement =
+            await database.foreverRaidRosterInvitation.findUniqueOrThrow({
+              where: { eventId_signupId: { eventId, signupId: newcomer.id } },
+            });
+          assert.equal(replacement.state, "pending");
+          await database.foreverRaidEvent.update({
+            where: { id: eventId },
+            data: { signupClosesAt: new Date(Date.now() - 1000) },
+          });
+          const character = (await service.characters(members[0])).find(
+            (row) => row.game === "forever",
+          )!;
+          await assert.rejects(
+            service.signup(members[0], eventId, {
+              acknowledge: true,
+              policyChecksum: event.policyChecksum,
+              characterId: character.id,
+              role: "damage",
+              specialization: "Fury",
+            }),
+            /Signups have closed/,
+          );
+        }
+      },
+    );
+
     await context.test(
       "Roster publication, DM replies, privacy, delivery recovery and locked amendments",
       async () => {

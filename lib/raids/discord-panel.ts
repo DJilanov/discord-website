@@ -107,7 +107,6 @@ export function discordEventPanel(
   const openPool = event.admission === "open" && event.status === "open";
   const signupClosed =
     event.status !== "open" ||
-    event.rosterPublished === true ||
     Date.parse(event.signupClosesAt) <= Date.now();
   const displayed = openPool
     ? event.signups.filter(
@@ -145,7 +144,7 @@ export function discordEventPanel(
     },
     {
       name: "Roster",
-      value: `${openPool ? `**${roster.signedUp.length} signed up** · ${event.capacity} planned seats` : `**${accepted.length}/${event.capacity} selected** · **${roster.signedUp.length} signed up**`}\n${signupClosed ? "Signups closed · " : ""}${event.admission === "open" ? `${signupClosed ? "Roster selection" : "Open signup"} · ${openSignupProgress}` : event.admission === "approval" ? "Organizer approval" : "Automatic signup · bench when full"}`,
+      value: `${openPool ? `**${roster.signedUp.length} signed up** · ${event.capacity} planned seats` : `**${accepted.length}/${event.capacity} selected** · **${roster.signedUp.length} signed up**`}\n${signupClosed ? "Signups closed · " : ""}${event.rosterPublished && !signupClosed ? "Replacement signups · leader selects the roster" : event.admission === "open" ? `${signupClosed ? "Roster selection" : "Open signup"} · ${openSignupProgress}` : event.admission === "approval" ? "Organizer approval" : "Automatic signup · bench when full"}`,
       inline: false,
     },
   ];
