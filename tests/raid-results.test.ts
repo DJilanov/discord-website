@@ -13,6 +13,43 @@ import {
 } from "../lib/raids/results-images";
 import { resultsDiscord } from "../lib/raids/results-discord";
 import { nativeMessageSchema } from "../lib/raids/native-contracts";
+import { resultSourceFingerprint } from "../lib/raids/results-setup";
+
+test("forum setup ignores overwrite ordering while detecting real permission and identity changes", () => {
+  const source = {
+    id: "1565932273944231957",
+    guild_id: "1411533815356194968",
+    type: 15,
+    name: "raids",
+    position: 1,
+    parent_id: "1548517693957869619",
+    permission_overwrites: [
+      { id: "1411533815356194968", type: 0 as const, allow: "1024", deny: "2048" },
+      { id: "1554796912673169428", type: 1 as const, allow: "3072", deny: "0" },
+    ],
+  };
+  assert.equal(
+    resultSourceFingerprint(source),
+    resultSourceFingerprint({
+      ...source,
+      permission_overwrites: [...source.permission_overwrites].reverse(),
+    }),
+  );
+  assert.notEqual(
+    resultSourceFingerprint(source),
+    resultSourceFingerprint({
+      ...source,
+      permission_overwrites: source.permission_overwrites.map((row) => ({
+        ...row,
+        deny: "0",
+      })),
+    }),
+  );
+  assert.notEqual(
+    resultSourceFingerprint(source),
+    resultSourceFingerprint({ ...source, parent_id: null }),
+  );
+});
 
 const snapshot = resultSnapshotSchema.parse({
   outcome: "full_clear",

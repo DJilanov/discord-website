@@ -12,6 +12,7 @@ import { RaidingStore } from "../lib/kfc-raiding/storage";
 import { raidingClient } from "../lib/kfc-raiding/transport";
 import { clearSummaryMessage } from "../lib/raids/results-presentation";
 import { raidResultsConfig } from "../lib/raids/results-config";
+import { resultSourceFingerprint } from "../lib/raids/results-setup";
 
 const root = path.join(process.cwd(), ".data/raid-results");
 const stateSchema = z.object({
@@ -165,7 +166,9 @@ async function main(): Promise<void> {
               const latest = auditChannelSchema.parse(
                 await client.request(`/channels/${source.id}`),
               );
-              if (JSON.stringify(latest) !== JSON.stringify(source))
+              if (
+                resultSourceFingerprint(latest) !== resultSourceFingerprint(source)
+              )
                 throw new Error("Source forum changed during setup.");
             },
           },
