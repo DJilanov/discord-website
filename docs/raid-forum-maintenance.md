@@ -55,3 +55,30 @@ expired raids and moderator locks. `tests/raid-results-db.integration.ts` checks
 that partial results do not archive, corrections restore the signup, and an
 uncleared raid older than the previous seven-day cutoff remains in the schedule.
 The integration suite requires disposable PostgreSQL on localhost port 55432.
+
+## Verified release — December 6, 2026
+
+Commits `9268393` and `0d4f434` were pushed before activation. Web/calendar run
+from `raid-forum-maintained-web-20261206-r1` and
+`raid-forum-maintained-calendar-20261206-r1`; the raid worker runs from
+`raid-forum-maintained-worker-20261206-r2`. The worker-only compatibility update
+handles Discord omitting nonces on reads. It upgraded five ordering notes and
+removed their five previous versions without touching original posts or replies.
+
+Discord API readback verified all nine actual cards in ascending event-date
+order, Recent Activity as the default, the original pinned guide, and unchanged
+permissions. A subsequent maintenance check posted zero notes and verified all
+five durable receipts. The nine canonical events and signup/seat records matched
+the snapshot taken before activation. No real raid was marked cleared for testing.
+
+The production build, scoped strict TypeScript and ESLint passed. All 127 focused
+local tests, 122 Linux release tests, 12 disposable PostgreSQL checks and five
+public browser checks passed. The full-clear and partial-result flows were
+verified in the isolated database; actual successful-clear publication awaits a
+real completed raid. The disposable database was stopped and removed.
+
+Private source manifests, migration-free rollout/rollback profiles, readback and
+test receipts live in `.data/raid-forum-maintained-20261206` on the server. All
+three services were verified online with zero restarts; other applications were
+left running. Rollbacks retain current results, signups and maintenance receipts;
+do not restore an older database or state file over them.

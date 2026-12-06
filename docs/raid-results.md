@@ -107,7 +107,7 @@ generated Prisma client; do not regenerate dependencies underneath live processe
 Rollback application profiles only. Keep the migration, published results and
 new signups instead of restoring an old database or delivery ledger.
 
-## Production release — December 6, 2026
+## Initial production release — December 6, 2026
 
 The live gallery is [Passed raids](https://discord.com/channels/1411533815356194968/1579191867843813380).
 Its [pinned summary](https://discord.com/channels/1411533815356194968/1579191869932568751)
@@ -115,7 +115,7 @@ starts at zero documented clears. The first real full-clear publication will
 exercise live result delivery; no fabricated clear was published to test it.
 
 Application commits `a95c7f2`, `eaa3223` and `017c29b` provide the feature and
-the setup/request-guard compatibility fixes. The active web, raid worker and
+the setup/request-guard compatibility fixes. The initial web, raid worker and
 calendar releases are respectively `raid-results-web-20261206-r1`,
 `raid-results-worker-20261206-r1` and `raid-results-calendar-20261206-r1` under
 `/home/wow-forever-discord-source-releases`. Each has a source manifest; the
@@ -146,3 +146,7 @@ the disposable database were removed after validation.
 Private deployment receipts and check logs are in
 `.data/raid-results-20261206` on the server. They are operational records, not
 public result content. Other PM2 applications were left running.
+
+This rollout was followed by [permanent forum maintenance](raid-forum-maintenance.md),
+which retains uncleared raids beyond their scheduled end and archives only full
+clears. That document records the current releases and live verification.
