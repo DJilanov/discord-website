@@ -156,6 +156,11 @@ export function discordEventPanel(
       inline: false,
     },
   ];
+  if (event.reserveGroups?.length) {
+    const reserves = new Set(event.reserveGroups.flatMap((group) => group.signupIds));
+    const count = event.signups.filter((signup) => signup.status === "bench" && reserves.has(signup.id)).length;
+    fields.push({ name: "Reserve groups", value: `${count} substitutes in ${event.reserveGroups.length} reserve group${event.reserveGroups.length === 1 ? "" : "s"}. Not counted in the active roster. Manage or view reserve groups on the event page.`, inline: false });
+  }
   if (event.leaderName)
     fields.push({
       name: "Leader",

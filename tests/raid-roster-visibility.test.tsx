@@ -67,6 +67,32 @@ function rosterFixture(): EventView {
   };
 }
 
+test("only organizers can remove selected players and manage reserve groups", (): void => {
+  for (const organizer of [true, false]) {
+    const event = rosterFixture();
+    event.isOrganizer = organizer;
+    event.reserveGroups = [{ id: "da85d6ed-b9ed-4db4-b808-1744dcbdc601", signupIds: ["bench-one"] }];
+    event.signups[0].status = "accepted";
+    event.signups.push({ ...event.signups[0], id: "bench-one", character: { ...event.signups[0].character, name: "Reserve Druid" }, status: "bench" });
+    const markup = renderToStaticMarkup(<EventRoster event={event} roster={summarizeEventRoster(event.signups, event.capacity, event.roleCaps, true)} open busy={false} onAdmit={(): void => {}} onSaveLayout={async (): Promise<boolean> => true} />);
+    const $ = load(markup);
+    assert.equal($('button[aria-label="Remove Test Druid from roster"]').length, organizer ? 1 : 0);
+    assert.equal($('button[aria-label="Delete reserve group 1"]').length, organizer ? 1 : 0);
+    assert.match($('section[aria-label="Reserve group 1"]').text(), /Reserve Druid/);
+    assert.match($('section[aria-label="Reserve groups"]').text(), /do not count toward the 20-player roster/);
+    assert.match($(".raid-confirmed-heading").first().text(), /1 \/ 20/);
+  }
+});
+
+test("closed roster controls cannot remove players or change reserves", (): void => {
+  const event = rosterFixture();
+  event.signups[0].status = "accepted";
+  const markup = renderToStaticMarkup(<EventRoster event={event} roster={summarizeEventRoster(event.signups, event.capacity, event.roleCaps, true)} open={false} busy={false} onAdmit={(): void => {}} onSaveLayout={async (): Promise<boolean> => true} />);
+  const $ = load(markup);
+  assert.equal($('button[aria-label="Remove Test Druid from roster"]').length, 0);
+  assert.equal($("button").filter((_, node) => $(node).text().includes("Add reserve group")).length, 0);
+});
+
 test("Open raid signups are visible before empty party slots without being auto-confirmed", (): void => {
   const event = rosterFixture();
   const roster = summarizeEventRoster(

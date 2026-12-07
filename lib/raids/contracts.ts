@@ -8,6 +8,7 @@ import { eventTypes, type EventType } from "./event-types";
 import { gameSchema, realmSchema, validRealm, type RaidGame } from "./games";
 import type { ItemDetails } from "./item-detail-contracts";
 import { slotRequirementsSchema, type SlotRequirement } from "./slot-requirements";
+import { reserveGroupsSchema, type ReserveGroup } from "./reserve-groups";
 
 export { classes } from "./specializations";
 export const roles = ["tank", "healer", "damage"] as const;
@@ -230,6 +231,16 @@ export const signupCharacterUpdateSchema = z
 export type SignupCharacterUpdate = z.infer<typeof signupCharacterUpdateSchema>;
 
 export const eventActionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("remove_from_roster"),
+    version: z.number().int().positive(),
+    signupId: z.string().min(1).max(100),
+  }).strict(),
+  z.object({
+    action: z.literal("set_reserve_groups"),
+    version: z.number().int().positive(),
+    groups: reserveGroupsSchema,
+  }).strict(),
   z
     .object({
       action: z.literal("edit_signup_character"),
@@ -351,6 +362,7 @@ export interface SignupView {
   note?: string | null;
 }
 export interface EventView {
+  reserveGroups?: ReserveGroup[];
   slotRequirements?: SlotRequirement[];
   rosterPublished?: boolean;
   id: string;

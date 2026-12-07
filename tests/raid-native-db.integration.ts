@@ -320,7 +320,7 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
             filename.startsWith("035_") ||
             filename.startsWith("036_") ||
             filename.startsWith("038_") ||
-            filename.startsWith("039_") || filename.startsWith("042_")),
+            filename.startsWith("039_") || filename.startsWith("042_") || filename.startsWith("043_")),
       )
       .sort();
     for (const filename of migrations)
@@ -2195,6 +2195,68 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
       },
     );
     await context.test(
+      "Roster removal and reserve groups preserve players, capacity and attendance across admission modes",
+      async () => {
+        for (const admission of ["automatic", "approval", "open"] as const) {
+          const eventId = await createEvent({ admission });
+          for (const member of members.slice(1, 3)) await act(member, await open(eventId, member), "confirm");
+          let event = await service.get(members[0], eventId);
+          const selectedId = (await database.foreverRaidSignup.findFirstOrThrow({ where: { eventId, memberId: members[1].id } })).id;
+          const selected = event.signups.find((row) => row.id === selectedId)!;
+          const reserve = event.signups.find((row) => row.id !== selected.id)!;
+          for (const [signupId, status] of [[selected.id, "accepted"], [reserve.id, "bench"]] as const) {
+            await service.manage(members[0], eventId, { action: "admit", signupId, status, version: event.version });
+            event = await service.get(members[0], eventId);
+          }
+          const groups = [{ id: randomUUID(), signupIds: [reserve.id] }, { id: randomUUID(), signupIds: [] }];
+          await assert.rejects(service.manage(members[1], eventId, { action: "set_reserve_groups", version: event.version, groups }), /organizer/i);
+          await assert.rejects(service.manage(members[1], eventId, { action: "remove_from_roster", version: event.version, signupId: selected.id }), /organizer/i);
+          await assert.rejects(service.manage(members[0], eventId, { action: "set_reserve_groups", version: event.version, groups: [{ id: randomUUID(), signupIds: [selected.id] }] }), /benched/);
+          await service.manage(members[0], eventId, { action: "set_reserve_groups", version: event.version, groups });
+          event = await service.get(members[0], eventId);
+          assert.deepEqual(event.reserveGroups, groups);
+          assert.equal(event.capacity, 5);
+          assert.equal(event.signups.filter((row) => row.status === "accepted").length, 1);
+          await publishRoster(members[0], eventId, { requestKey: randomUUID(), version: event.version, deadline: new Date(Date.parse(event.startsAt) - 3600000).toISOString(), preparation: defaultPreparation(event.raidName, event.game) }, database);
+          const invitation = (await rosterDashboard(members[0], eventId, database)).invitations[0];
+          await replyToRoster(members[1].discordId, { requestKey: randomUUID(), invitationId: invitation.id, version: invitation.version, choice: "confirmed", reason: "" }, database, async () => "member");
+          const original = await database.foreverRaidSignup.findUniqueOrThrow({ where: { id: selected.id } });
+          event = await service.get(members[0], eventId);
+          await assert.rejects(service.manage(members[0], eventId, { action: "remove_from_roster", version: event.version - 1, signupId: selected.id }), /roster changed/);
+          await service.manage(members[0], eventId, { action: "remove_from_roster", version: event.version, signupId: selected.id });
+          const removed = await database.foreverRaidSignup.findUniqueOrThrow({ where: { id: selected.id } });
+          assert.equal(removed.status, admission === "open" ? "registered" : "pending");
+          assert.equal(removed.partyIndex, null);
+          assert.equal(removed.slotIndex, null);
+          assert.deepEqual(removed.character, original.character);
+          assert.deepEqual(removed.reserves, original.reserves);
+          assert.equal(removed.policyChecksum, original.policyChecksum);
+          await assert.rejects(replyToRoster(members[1].discordId, { requestKey: randomUUID(), invitationId: invitation.id, version: invitation.version, choice: "confirmed", reason: "" }, database, async () => "member"));
+          await reconcileRosterInvitations(database, { eventId });
+          assert.equal((await database.foreverRaidRosterInvitation.findUniqueOrThrow({ where: { id: invitation.id } })).state, "revoked");
+          event = await service.get(members[0], eventId);
+          assert.deepEqual(event.reserveGroups, groups, "Another player's reserve group must be preserved");
+          await service.manage(members[0], eventId, { action: "admit", version: event.version, signupId: reserve.id, status: "accepted" });
+          event = await service.get(members[0], eventId);
+          assert.deepEqual(event.reserveGroups, groups.map((group) => ({ ...group, signupIds: [] })), "Promotion must remove reserve membership while preserving empty groups");
+          assert.equal(await syncPublishedRoster(eventId, database), 1);
+          event = await service.get(members[0], eventId);
+          await service.manage(members[0], eventId, { action: "admit", version: event.version, signupId: reserve.id, status: "bench" });
+          event = await service.get(members[0], eventId);
+          await service.manage(members[0], eventId, { action: "set_reserve_groups", version: event.version, groups });
+          event = await service.get(members[0], eventId);
+          await service.manage(members[0], eventId, { action: "remove_from_roster", version: event.version, signupId: reserve.id });
+          event = await service.get(members[0], eventId);
+          assert.deepEqual(event.reserveGroups?.map((group) => group.signupIds), [[], []]);
+          await assert.rejects(database.foreverRaidEvent.update({ where: { id: eventId }, data: { reserveGroups: groups } }), /distinct benched/);
+          await database.foreverRaidEvent.update({ where: { id: eventId }, data: { signupClosesAt: new Date(Date.now() - 1000) } });
+          event = await service.get(members[0], eventId);
+          await assert.rejects(service.manage(members[0], eventId, { action: "set_reserve_groups", version: event.version, groups: [] }), /selection is open/);
+          await assert.rejects(service.manage(members[0], eventId, { action: "remove_from_roster", version: event.version, signupId: reserve.id }), /changes have closed/);
+        }
+      },
+    );
+    await context.test(
       "Declined attendance leaves replacement applications open across all admission modes",
       async () => {
         for (const admission of ["automatic", "approval", "open"] as const) {
@@ -2523,7 +2585,10 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
           find: async (_channel, nonce) =>
             sent.find((row) => row.nonce === nonce)?.id ?? null,
         };
-        for (let count = 0; count < 20; count++)
+        const deliveryLimit = await database.foreverRaidNotification.count({
+          where: { status: { in: ["pending", "sending", "uncertain"] } },
+        });
+        for (let count = 0; count <= deliveryLimit; count++)
           if (!(await deliverRosterNotification(database, dm))) break;
         const stored =
           await database.foreverRaidRosterInvitation.findUniqueOrThrow({

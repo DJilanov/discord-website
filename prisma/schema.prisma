@@ -133,6 +133,7 @@ model ForeverRaidEvent {
   status              String                   @default("open")
   compositionRevision String                   @default("legacy")
   slotRequirements    Json                     @default("[]")
+  reserveGroups       Json                     @default("[]")
   version             Int                      @default(1)
   createdAt           DateTime                 @default(now()) @db.Timestamptz(3)
   signups             ForeverRaidSignup[]

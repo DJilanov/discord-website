@@ -1,4 +1,5 @@
 import { assertRosterRepliesBeforeLock } from "./roster-confirmations";
+import { reserveGroupsSchema } from "./reserve-groups";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -382,6 +383,7 @@ function view(event: StoredEvent, member: MemberIdentity): EventView {
     reservesCloseLabel: formatRaidTime(event.reservesCloseAt, event.region),
     capacity: event.capacity,
     slotRequirements: slotRequirementsSchema.parse(event.slotRequirements),
+    reserveGroups: reserveGroupsSchema.parse(event.reserveGroups),
     roleCaps: capsSchema.parse(event.roleCaps),
     admission: event.admission,
     status: event.status,
@@ -1557,6 +1559,33 @@ export function raidService(
           return;
         }
         requireOpen(event);
+        if (input.action === "set_reserve_groups") {
+          if (!eventTypeDefinitions[event.eventType as keyof typeof eventTypeDefinitions].combatRoles || (await clock(client)) >= event.signupClosesAt)
+            throw new HttpError(409, "Reserve groups can only be changed while roster selection is open.");
+          const benched = new Set(event.signups.filter((row) => row.status === "bench").map((row) => row.id));
+          if (input.groups.some((group) => group.signupIds.some((id) => !benched.has(id))))
+            throw new HttpError(409, "Only this raid's benched players can join reserve groups. Refresh and review the roster.");
+          if (jsonChecksum(input.groups) === jsonChecksum(event.reserveGroups)) return;
+          await client.foreverRaidEvent.update({ where: { id }, data: { reserveGroups: input.groups } });
+          await audit(client, id, member.id, "reserve_groups_updated", { groups: input.groups });
+          return;
+        }
+        if (input.action === "remove_from_roster") {
+          if ((await clock(client)) >= event.signupClosesAt)
+            throw new HttpError(409, "Roster changes have closed.");
+          const signup = event.signups.find((row) => row.id === input.signupId);
+          if (!signup || signup.status === "withdrawn") throw new HttpError(404, "Signup not found.");
+          const status = event.admission === "open" ? "registered" : "pending";
+          if (signup.status === status) return;
+          if (!["accepted", "bench"].includes(signup.status))
+            throw new HttpError(409, "This player is not on the roster or bench.");
+          await client.foreverRaidSignup.update({
+            where: { id: signup.id },
+            data: { status, partyIndex: null, slotIndex: null },
+          });
+          await audit(client, id, member.id, "removed_from_roster", { signupId: signup.id, previousStatus: signup.status, status });
+          return;
+        }
         if (input.action === "set_slot_requirements") {
           if (
             !eventTypeDefinitions[

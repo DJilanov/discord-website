@@ -8,6 +8,7 @@ import { Prisma, PrismaClient } from "@prisma/client";
 import { communityOutcomes } from "../lib/community-outcomes";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { raidService } from "../lib/raids/service";
+import { foreverCompositionRevision } from "../lib/raids/forever-composition-rules";
 import { stageCatalog, reviewCatalog } from "../lib/raids/catalog-store";
 import { jsonChecksum } from "../lib/raids/json";
 import { raidInteraction } from "../lib/raids/interactions";
@@ -160,6 +161,7 @@ test("Private pilot PostgreSQL: concurrency, authorization, reserves and immutab
         "038_raid_leadership",
         "039_raid_roster_confirmations",
         "042_raid_slot_requirements",
+        "043_raid_reserve_groups",
       ],
       members: MemberIdentity[] = [];
     for (const migration of roleMigrations)
@@ -668,7 +670,7 @@ test("Private pilot PostgreSQL: concurrency, authorization, reserves and immutab
         const payload = z
           .object({
             schema: z.literal("forever-raid-loot.v2"),
-            compositionRevision: z.literal("forever-preview-2026.09.15"),
+            compositionRevision: z.literal(foreverCompositionRevision),
             roster: z.array(
               z.object({
                 signupId: z.string(),

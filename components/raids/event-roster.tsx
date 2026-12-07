@@ -40,6 +40,8 @@ import {
 import { CharacterPortrait, RoleIcon } from "./character-picker";
 import { SignupCharacterEditor } from "./signup-character-editor";
 import { ManualAttendanceButton } from "./manual-attendance-button";
+import { RemoveRosterButton } from "./remove-roster-button";
+import { ReserveGroups } from "./reserve-groups";
 
 import { SlotRequirementControl } from "./slot-requirement-control";
 import { requirementAt, requirementMatches, recruitmentNeeds } from "@/lib/raids/slot-requirements";
@@ -275,6 +277,7 @@ function SortableRosterEntry({
               <UserMinus size={16} /> Bench
             </button>
           )}
+          {canAdmit && <RemoveRosterButton event={event} signup={signup} disabled={busy} />}
         </div>
       )}
       {requirementAt(event.slotRequirements ?? [],{partyIndex:party.index,slotIndex:signup.slotIndex ?? 0}) && <SlotRequirementControl event={event} position={{partyIndex:party.index,slotIndex:signup.slotIndex ?? 0}} disabled={busy} editable={canAdmit} filled />}
@@ -532,6 +535,13 @@ function WaitingEntry({
       {rosterIdentity(signup, event)}
       <div className="raid-roster-actions">
         {event.isOrganizer && open && <EditSignupButton signup={signup} busy={busy} onEdit={onEditSignup} />}
+        {event.isOrganizer && open && <RemoveRosterButton event={event} signup={signup} disabled={busy} />}
+        {event.isOrganizer && open && ["registered", "pending"].includes(signup.status) && (
+          <button type="button" className="raid-edit-signup" disabled={busy}
+            aria-label={`Bench ${signup.character.name}`} onClick={() => onAdmit(signup.id, "bench")}>
+            <UserMinus size={14} aria-hidden="true" /> Bench
+          </button>
+        )}
         <span className={`raid-badge ${signup.status}`}>
           {signupStatusLabel(signup.status)}
         </span>
@@ -950,6 +960,7 @@ export function EventRoster({
         </div>
       </DragDropProvider>
       {layoutError && <p className="raid-notice warning" role="alert">{layoutError}</p>}
+      <ReserveGroups key={event.version} event={event} disabled={busy || saving} editable={open} onSelect={(signupId) => onAdmit(signupId, "accepted")} />
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
