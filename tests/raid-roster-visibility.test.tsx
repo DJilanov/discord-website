@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup as renderStatic } from "react-dom/server";
+import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { load } from "cheerio";
 import { EventRoster } from "../components/raids/event-roster";
 import { summarizeEventRoster } from "../lib/raids/event-preview";
 import type { EventView } from "../lib/raids/contracts";
 
+const testRouter: AppRouterInstance = {back:():void=>{},forward:():void=>{},refresh:():void=>{},push:():void=>{},replace:():void=>{},prefetch:():void=>{},bfcacheId:"synthetic-router"};
+function renderToStaticMarkup(node: React.ReactNode): string {
+  return renderStatic(<AppRouterContext.Provider value={testRouter}>{node}</AppRouterContext.Provider>);
+}
 function rosterFixture(): EventView {
   return {
     id: "cmv1111111111111111111111",
@@ -163,5 +168,17 @@ test("Discord names and profile links appear beside characters in parties and wa
     assert.equal(link.attr("title"), "Mitch (@mitch_0365)");
     assert.match(link.attr("aria-label") || "", /Test Druid/);
     assert.match(link.attr("rel") || "", /noopener/);
+  }
+});
+
+test("class-reserved holes are visible without counting a fake player or exposing member controls",()=>{
+  for(const owner of [true,false]){
+    const event=rosterFixture();event.isOrganizer=owner;event.signups[0]={...event.signups[0],status:"accepted",partyIndex:0,slotIndex:0};
+    event.slotRequirements=[{partyIndex:0,slotIndex:1,className:"Shaman",role:null}];
+    const summary=summarizeEventRoster(event.signups,event.capacity,event.roleCaps,true);
+    const markup=renderToStaticMarkup(<EventRoster event={event} roster={summary} open busy={false} onAdmit={():void=>{}} onSaveLayout={async():Promise<boolean>=>true}/>);
+    const $=load(markup);assert.equal($(".raid-party-player").length,1);assert.equal(summary.confirmed.length,1);
+    assert.match($(".raid-slot-requirement").text(),/Shaman · any role needed/);
+    assert.equal($(".raid-slot-requirement button").length>0,owner);
   }
 });

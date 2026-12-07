@@ -41,6 +41,9 @@ import { CharacterPortrait, RoleIcon } from "./character-picker";
 import { SignupCharacterEditor } from "./signup-character-editor";
 import { ManualAttendanceButton } from "./manual-attendance-button";
 
+import { SlotRequirementControl } from "./slot-requirement-control";
+import { requirementAt, requirementMatches, recruitmentNeeds } from "@/lib/raids/slot-requirements";
+
 interface RosterStyle extends CSSProperties {
   "--raid-class-color"?: string;
 }
@@ -274,6 +277,7 @@ function SortableRosterEntry({
           )}
         </div>
       )}
+      {requirementAt(event.slotRequirements ?? [],{partyIndex:party.index,slotIndex:signup.slotIndex ?? 0}) && <SlotRequirementControl event={event} position={{partyIndex:party.index,slotIndex:signup.slotIndex ?? 0}} disabled={busy} editable={canAdmit} filled />}
       {canAdmit && event.isOrganizer && event.rosterPublished && !["confirmed", "manual", "declined", "revoked", "changed"].includes(signup.attendanceReply ?? "pending") && (
         <ManualAttendanceButton event={event} signup={signup} disabled={busy} />
       )}
@@ -361,7 +365,14 @@ function PartyColumn({
     accept: "roster-signup",
     disabled: !editable || busy || party.signups.length >= party.capacity,
   });
-  const openPlaces = Math.max(0, party.capacity - party.signups.length);
+  const positions = rosterAssignments([party], event.slotRequirements ?? []);
+  const cells = Array.from({ length: party.capacity }, (_, slotIndex) => {
+    const assignment = positions.find((row) => row.slotIndex === slotIndex);
+    const signup = assignment
+      ? party.signups.find((row) => row.id === assignment.signupId)
+      : undefined;
+    return { slotIndex, signup };
+  });
 
   return (
     <section
@@ -379,32 +390,55 @@ function PartyColumn({
         </strong>
       </header>
       <ol className="raid-party-list">
-        {party.signups.map((signup) => (
-          <SortableRosterEntry
-            key={signup.id}
-            signup={signup}
-            event={event}
-            party={party}
-            parties={allParties}
-            editable={editable}
-            disabled={busy}
-            canAdmit={canAdmit}
-            busy={busy}
-            onMove={onMove}
-            onBench={onBench}
-            onEditSignup={onEditSignup}
-          />
-        ))}
-        {Array.from({ length: openPlaces }, (_, index) => (
-          <li
-            aria-label="Open party slot"
-            className="raid-party-empty"
-            key={`empty-${index}`}
-          >
-            <Users size={16} />
-            <span>Open party slot</span>
-          </li>
-        ))}
+        {cells.map(({ slotIndex, signup }) =>
+          signup ? (
+            <SortableRosterEntry
+              key={signup.id}
+              signup={{ ...signup, partyIndex: party.index, slotIndex }}
+              event={event}
+              party={party}
+              parties={allParties}
+              editable={editable}
+              disabled={busy}
+              canAdmit={canAdmit}
+              busy={busy}
+              onMove={onMove}
+              onBench={onBench}
+              onEditSignup={onEditSignup}
+            />
+          ) : (
+            <li
+              aria-label={
+                requirementAt(event.slotRequirements ?? [], {
+                  partyIndex: party.index,
+                  slotIndex,
+                })
+                  ? `Reserved ${requirementAt(event.slotRequirements ?? [], { partyIndex: party.index, slotIndex })!.className} slot`
+                  : "Open party slot"
+              }
+              className={`raid-party-empty${(event.isOrganizer && canAdmit) || requirementAt(event.slotRequirements ?? [], { partyIndex: party.index, slotIndex }) ? " has-reservation-control" : ""}`}
+              key={`empty-${slotIndex}`}
+            >
+              {(event.isOrganizer && canAdmit) ||
+              requirementAt(event.slotRequirements ?? [], {
+                partyIndex: party.index,
+                slotIndex,
+              }) ? (
+                <SlotRequirementControl
+                  event={event}
+                  position={{ partyIndex: party.index, slotIndex }}
+                  disabled={busy}
+                  editable={canAdmit}
+                />
+              ) : (
+                <>
+                  <Users size={16} />
+                  <span>Open party slot</span>
+                </>
+              )}
+            </li>
+          ),
+        )}
       </ol>
       <div className="raid-party-support">
         <h5>Party effects</h5>
@@ -627,8 +661,8 @@ export function EventRoster({
 }: EventRosterProps): React.JSX.Element {
   const combat = eventTypeDefinitions[event.eventType].combatRoles;
   const templates = useMemo(
-    () => buildRosterParties(event.signups, event.capacity),
-    [event.capacity, event.signups],
+    () => buildRosterParties(event.signups, event.capacity, event.slotRequirements),
+    [event.capacity, event.signups, event.slotRequirements],
   );
   const signupMap = useMemo(
     () => new Map(event.signups.map((signup) => [signup.id, signup])),
@@ -673,9 +707,18 @@ export function EventRoster({
       setPartyIds(idsFromParties(templates));
       return;
     }
+    const assignments = rosterAssignments(next,event.slotRequirements);
+    for (const assignment of assignments) {
+      const requirement=requirementAt(event.slotRequirements ?? [],assignment);
+      const signup=signupMap.get(assignment.signupId)!;
+      if (requirement && !requirementMatches(requirement,{className:signup.character.className,role:signup.role})) {
+        setAnnouncement(`Group ${assignment.partyIndex+1} has a slot reserved for ${requirement.className}. Move a matching player or change the reservation first.`);
+        setPartyIds(idsFromParties(templates));return;
+      }
+    }
     setPartyIds(idsFromParties(next));
     setSaving(true);
-    const saved = await onSaveLayout(rosterAssignments(next));
+    const saved = await onSaveLayout(assignments);
     setSaving(false);
     if (saved) setAnnouncement(message);
     else setPartyIds(idsFromParties(templates));
@@ -774,6 +817,7 @@ export function EventRoster({
 
   return (
     <div className="raid-visual-roster raid-party-roster">
+      {recruitmentNeeds(event.slotRequirements ?? [],event.signups) && <p className="raid-notice" role="status"><strong>Recruiting:</strong> {recruitmentNeeds(event.slotRequirements ?? [],event.signups)}. These places are reserved; other players can still sign up.</p>}
       {event.isOrganizer && selectedTanks > event.roleCaps.tank && (
         <p className="raid-notice warning" role="status">
           {selectedTanks} tanks selected · target {event.roleCaps.tank}.
@@ -887,7 +931,7 @@ export function EventRoster({
           ))}
         </div>
       </DragDropProvider>
-      <p className="sr-only" aria-live="polite">
+      <p className={announcement.includes("reserved for") ? "raid-notice warning" : "sr-only"} aria-live="polite">
         {announcement}
       </p>
 

@@ -1,3 +1,4 @@
+import { recruitmentNeeds } from "./slot-requirements";
 import type { EventView, SignupView } from "./contracts";
 import { eventTypeDefinitions } from "./event-types";
 import { gameLabels } from "./games";
@@ -204,6 +205,8 @@ export function discordEventPanel(
           : "No soft-reserve pool attached",
       inline: false,
     });
+  const needs = recruitmentNeeds(event.slotRequirements ?? [], displayed);
+  if (needs) fields.push({name:"Recruiting · class-reserved slots",value:needs.slice(0,1000),inline:false});
   const groups: Array<{
     name: string;
     signups: SignupView[];

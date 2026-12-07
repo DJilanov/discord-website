@@ -64,6 +64,13 @@ import {
   type SignupImportResult,
 } from "./signup-import";
 
+import { findRosterSeat, requirementAt, requirementMatches, requirementLabel, requirementsWithinCapacity, slotRequirementsSchema, type SlotRequirement, type SeatCandidate } from "./slot-requirements";
+
+function assertReservedSeat(requirements: readonly SlotRequirement[], position: {partyIndex: number | null; slotIndex: number | null}, candidate: SeatCandidate): void {
+  if (position.partyIndex === null || position.slotIndex === null) return;
+  const requirement = requirementAt(requirements, {partyIndex:position.partyIndex,slotIndex:position.slotIndex});
+  if (requirement && !requirementMatches(requirement, candidate)) throw new HttpError(409, `This slot is reserved for ${requirementLabel(requirement)}. Choose another slot or change its reservation first.`);
+}
 const capsSchema = z
   .object({
     tank: z.number().int().nonnegative(),
@@ -238,7 +245,14 @@ function firstAvailablePartyPosition(
   signups: readonly StoredPartyPosition[],
   excludedId?: string,
   preferredParty?: number,
+  requirements: readonly SlotRequirement[] = [],
+  candidate: SeatCandidate = {className:"",role:""},
 ): { partyIndex: number; slotIndex: number } {
+  if (requirements.length) {
+    const seat = findRosterSeat(capacity, signups, requirements, candidate, excludedId, preferredParty);
+    if (!seat) throw new HttpError(409, "No matching slot is available. The remaining places are reserved for other classes or roles.");
+    return seat;
+  }
   const occupied = new Set(
     signups
       .filter(
@@ -276,13 +290,20 @@ function firstAvailablePartyPosition(
 
 function normalizedPartyPositions(
   capacity: number,
-  signups: readonly StoredPartyPosition[],
+  signups: readonly (StoredPartyPosition & {
+    character: unknown;
+    role: string;
+  })[],
+  requirements: readonly SlotRequirement[] = [],
 ): Map<string, { partyIndex: number; slotIndex: number }> {
   const accepted = signups.filter((signup) => signup.status === "accepted");
   const parties = raidPartyCount(capacity, accepted.length);
   const occupied = new Set<string>();
   const result = new Map<string, { partyIndex: number; slotIndex: number }>();
-  const unassigned: StoredPartyPosition[] = [];
+  const unassigned: (StoredPartyPosition & {
+    character: unknown;
+    role: string;
+  })[] = [];
   for (const signup of accepted) {
     const { partyIndex, slotIndex } = signup;
     const key = `${partyIndex}:${slotIndex}`;
@@ -303,6 +324,24 @@ function normalizedPartyPositions(
     }
   }
   for (const signup of unassigned) {
+    if (requirements.length) {
+      const position = firstAvailablePartyPosition(
+        capacity,
+        accepted.map((row) => ({
+          ...row,
+          ...(result.get(row.id) ?? { partyIndex: null, slotIndex: null }),
+        })),
+        signup.id,
+        undefined,
+        requirements,
+        {
+          className: storedCharacterSchema.parse(signup.character).className,
+          role: signup.role,
+        },
+      );
+      result.set(signup.id, position);
+      continue;
+    }
     let assigned = false;
     for (let partyIndex = 0; partyIndex < parties && !assigned; partyIndex += 1)
       for (let slotIndex = 0; slotIndex < RAID_PARTY_SIZE; slotIndex += 1) {
@@ -342,6 +381,7 @@ function view(event: StoredEvent, member: MemberIdentity): EventView {
     signupCloseLabel: formatRaidTime(event.signupClosesAt, event.region),
     reservesCloseLabel: formatRaidTime(event.reservesCloseAt, event.region),
     capacity: event.capacity,
+    slotRequirements: slotRequirementsSchema.parse(event.slotRequirements),
     roleCaps: capsSchema.parse(event.roleCaps),
     admission: event.admission,
     status: event.status,
@@ -673,6 +713,7 @@ export function raidService(
           return existing.id;
         }
         const times = validateEvent(input, await clock(client));
+        if (!requirementsWithinCapacity(input.slotRequirements ?? [], input.capacity) || (input.slotRequirements?.length && !eventTypeDefinitions[input.eventType].combatRoles)) throw new HttpError(400,"Class reservations must fit this combat event’s capacity.");
         const catalog = input.catalogId
           ? await client.foreverRaidCatalog.findUnique({
               where: { id: input.catalogId },
@@ -715,6 +756,7 @@ export function raidService(
             assistantName: input.assistantName,
             ...times,
             capacity: input.capacity,
+            slotRequirements: input.slotRequirements ?? [],
             roleCaps: input.roleCaps,
             admission: input.admission,
             catalogId: input.catalogId,
@@ -1110,7 +1152,7 @@ export function raidService(
                 ? "registered"
                 : event.admission === "approval"
                   ? "pending"
-                  : seatAvailable(
+                  : Boolean(findRosterSeat(event.capacity,seating,slotRequirementsSchema.parse(event.slotRequirements),{className:snapshot.className,role:selection.role})) && seatAvailable(
                         seating,
                         selection.role,
                         event.capacity,
@@ -1120,7 +1162,7 @@ export function raidService(
                     : "bench";
           const position =
             status === "accepted"
-              ? firstAvailablePartyPosition(event.capacity, seating)
+              ? firstAvailablePartyPosition(event.capacity, seating, undefined, undefined, slotRequirementsSchema.parse(event.slotRequirements), {className:snapshot.className,role:selection.role})
               : { partyIndex: null, slotIndex: null };
           const signup = await client.foreverRaidSignup.create({
             data: {
@@ -1257,7 +1299,7 @@ export function raidService(
             409,
             "Your roster place is published. Use attendance confirmation to confirm or decline, or contact the leader to change your character or role.",
           );
-        const available = seatAvailable(
+        const available = Boolean(findRosterSeat(event.capacity,event.signups,slotRequirementsSchema.parse(event.slotRequirements),{className:snapshot.className,role:input.role},old?.id)) && seatAvailable(
           event.signups,
           input.role,
           event.capacity,
@@ -1312,8 +1354,10 @@ export function raidService(
                   event.capacity,
                   event.signups,
                   old?.id,
+                  undefined, slotRequirementsSchema.parse(event.slotRequirements), {className:snapshot.className,role:input.role},
                 )
             : { partyIndex: null, slotIndex: null };
+        if (status === "accepted") assertReservedSeat(slotRequirementsSchema.parse(event.slotRequirements), position, {className:snapshot.className,role:input.role});
         await client.foreverRaidSignup.upsert({
           where: { eventId_memberId: { eventId: id, memberId: member.id } },
           create: {
@@ -1513,6 +1557,64 @@ export function raidService(
           return;
         }
         requireOpen(event);
+        if (input.action === "set_slot_requirements") {
+          if (
+            !eventTypeDefinitions[
+              event.eventType as keyof typeof eventTypeDefinitions
+            ].combatRoles ||
+            (await clock(client)) >= event.signupClosesAt
+          )
+            throw new HttpError(
+              409,
+              "Class reservations can only be changed while roster selection is open.",
+            );
+          if (!requirementsWithinCapacity(input.requirements, event.capacity))
+            throw new HttpError(
+              400,
+              "A reserved slot is outside this raid’s capacity.",
+            );
+          const positions = normalizedPartyPositions(
+            event.capacity,
+            event.signups,
+          );
+          for (const signup of event.signups.filter(
+            (row) => row.status === "accepted",
+          )) {
+            const position = positions.get(signup.id);
+            if (!position)
+              throw new HttpError(
+                409,
+                "Arrange the selected roster before reserving a slot.",
+              );
+            assertReservedSeat(input.requirements, position, {
+              className: storedCharacterSchema.parse(signup.character)
+                .className,
+              role: signup.role,
+            });
+          }
+          if (
+            jsonChecksum(event.slotRequirements) ===
+            jsonChecksum(input.requirements)
+          )
+            return;
+          await client.foreverRaidSignup.updateMany({
+            where: { eventId: id, status: "accepted" },
+            data: { partyIndex: null, slotIndex: null },
+          });
+          for (const [signupId, position] of positions)
+            await client.foreverRaidSignup.update({
+              where: { id: signupId },
+              data: position,
+            });
+          await client.foreverRaidEvent.update({
+            where: { id },
+            data: { slotRequirements: input.requirements },
+          });
+          await audit(client, id, member.id, "slot_requirements_changed", {
+            requirements: input.requirements,
+          });
+          return;
+        }
         if (input.action === "edit_signup_character") {
           if ((await clock(client)) >= event.signupClosesAt)
             throw new HttpError(409, "Roster changes have closed.");
@@ -1536,6 +1638,7 @@ export function raidService(
               409,
               "Changing class or specialization clears this player's soft reserves. Confirm clearing them before saving.",
             );
+          if (signup.status === "accepted") assertReservedSeat(slotRequirementsSchema.parse(event.slotRequirements),signup,{className:character.className,role:signup.role});
           // Signup snapshots are event-local; an organizer cannot rewrite another member's profile.
           await client.foreverRaidSignup.update({
             where: { id: signup.id },
@@ -1577,6 +1680,8 @@ export function raidService(
               400,
               "Choose a published catalog matching this raid and game edition.",
             );
+          const requirements = slotRequirementsSchema.parse(event.slotRequirements);
+          if (!requirementsWithinCapacity(requirements,settings.capacity) || (requirements.length && !eventTypeDefinitions[settings.eventType].combatRoles) || (requirements.length && event.signups.some((row)=>row.status==="accepted" && row.partyIndex!==null && row.slotIndex!==null && row.partyIndex*5+row.slotIndex>=settings.capacity))) throw new HttpError(409,"Move or remove class reservations and selected players before reducing capacity or changing the activity.");
           const items = catalog ? catalogItems(catalog.bundle) : [];
           if (
             settings.hardReserves.some(
@@ -1686,7 +1791,7 @@ export function raidService(
               reserveLimits: fields.reserveLimits ?? Prisma.DbNull,
             },
           });
-          const resetLayout = settings.capacity !== event.capacity;
+          const resetLayout = settings.capacity !== event.capacity && requirements.length === 0;
           if (resetLayout)
             await client.foreverRaidSignup.updateMany({
               where: { eventId: id },
@@ -1709,7 +1814,7 @@ export function raidService(
                 ? "registered"
                 : settings.admission === "approval"
                   ? "pending"
-                  : seatAvailable(
+                  : Boolean(findRosterSeat(settings.capacity,seating,requirements,{className:storedCharacterSchema.parse(signup.character).className,role:signup.role},signup.id)) && seatAvailable(
                         seating,
                         z.enum(signupRoles).parse(signup.role),
                         settings.capacity,
@@ -1723,6 +1828,7 @@ export function raidService(
                     settings.capacity,
                     seating,
                     signup.id,
+                    undefined,requirements,{className:storedCharacterSchema.parse(signup.character).className,role:signup.role},
                   )
                 : { partyIndex: null, slotIndex: null };
             await client.foreverRaidSignup.update({
@@ -1810,6 +1916,7 @@ export function raidService(
                       event.signups,
                       signup.id,
                       input.partyIndex,
+                      slotRequirementsSchema.parse(event.slotRequirements),{className:storedCharacterSchema.parse(signup.character).className,role:signup.role},
                     ),
                   }
                 : {
@@ -1858,6 +1965,8 @@ export function raidService(
                 400,
                 "Two players cannot occupy one roster position.",
               );
+            const signup = accepted.find((row)=>row.id===assignment.signupId)!;
+            assertReservedSeat(slotRequirementsSchema.parse(event.slotRequirements),assignment,{className:storedCharacterSchema.parse(signup.character).className,role:signup.role});
             occupied.add(key);
           }
           await client.foreverRaidSignup.updateMany({
@@ -1909,6 +2018,7 @@ export function raidService(
         const positions = normalizedPartyPositions(
           event.capacity,
           event.signups,
+          slotRequirementsSchema.parse(event.slotRequirements),
         );
         const payload = {
           schema:
@@ -1928,6 +2038,7 @@ export function raidService(
           faction: event.faction,
           ruleset: event.ruleset,
           compositionRevision: event.compositionRevision,
+          slotRequirements: slotRequirementsSchema.parse(event.slotRequirements),
           catalog: event.catalog
             ? {
                 id: event.catalog.id,

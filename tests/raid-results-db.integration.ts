@@ -59,7 +59,7 @@ test("Raid results PostgreSQL: authorization, atomic finishing, retry recovery a
           (name.startsWith("001_") ||
             (Number(name.slice(0, 3)) >= 14 &&
               Number(name.slice(0, 3)) <= 32) ||
-            [35, 36, 37, 38, 39, 40].includes(Number(name.slice(0, 3)))),
+            [35, 36, 37, 38, 39, 40, 42].includes(Number(name.slice(0, 3)))),
       )
       .sort())
       await pool.query(await readFile(`prisma/migrations/${name}`, "utf8"));
@@ -384,6 +384,7 @@ test("Raid results PostgreSQL: authorization, atomic finishing, retry recovery a
         const pending = await database.foreverRaidEvent.create({
           data: {
             ...base,
+            slotRequirements: [],
             id: randomUUID().replaceAll("-", ""),
             requestKey: randomUUID(),
             status: "open",

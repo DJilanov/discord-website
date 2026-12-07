@@ -7,6 +7,7 @@ import {
 import { eventTypes, type EventType } from "./event-types";
 import { gameSchema, realmSchema, validRealm, type RaidGame } from "./games";
 import type { ItemDetails } from "./item-detail-contracts";
+import { slotRequirementsSchema, type SlotRequirement } from "./slot-requirements";
 
 export { classes } from "./specializations";
 export const roles = ["tank", "healer", "damage"] as const;
@@ -145,6 +146,7 @@ const eventFields = z
     signupMinutesBefore: z.number().int().min(0).max(10080),
     reserveMinutesBefore: z.number().int().min(0).max(10080),
     capacity: z.number().int().min(1).max(100),
+    slotRequirements: slotRequirementsSchema.optional(),
     roleCaps: z
       .object({
         tank: z.number().int().min(0).max(100),
@@ -176,6 +178,7 @@ export const eventSettingsSchema = eventFields
     requestKey: true,
     discordChannelId: true,
     confirmDiscordPublication: true,
+    slotRequirements: true,
   })
   .extend({
     // Older clients must not erase leadership when submitting other settings.
@@ -241,6 +244,9 @@ export const eventActionSchema = z.discriminatedUnion("action", [
       version: z.number().int().positive(),
       settings: eventSettingsSchema,
     })
+    .strict(),
+  z
+    .object({ action: z.literal("set_slot_requirements"), version: z.number().int().positive(), requirements: slotRequirementsSchema })
     .strict(),
   z
     .object({ action: z.literal("lock"), version: z.number().int().positive() })
@@ -345,6 +351,7 @@ export interface SignupView {
   note?: string | null;
 }
 export interface EventView {
+  slotRequirements?: SlotRequirement[];
   rosterPublished?: boolean;
   id: string;
   game: RaidGame;

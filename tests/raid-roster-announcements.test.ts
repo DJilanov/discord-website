@@ -362,3 +362,9 @@ test("a foreign destination cannot receive the roster and cancellation creates n
     );
     assert.equal(state.posts.length, 0);
   }));
+
+test("recruitment needs appear on the existing roster card without inflating player counts",()=>{
+  const source=roster();const message=rosterAnnouncementMessage({...source,recruitmentNeeds:"1 Shaman · healer"},settings.origin);
+  assert.match(message.embeds[0].description,/Recruiting.*1 Shaman/);
+  assert.match(message.embeds[0].description,new RegExp(`${source.capacity} planned seats`));
+});

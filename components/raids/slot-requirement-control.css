@@ -1,0 +1,56 @@
+.raid-slot-requirement {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+.raid-slot-requirement > span {
+  flex: 1;
+  min-width: 100px;
+  font-size: 12px;
+}
+.raid-slot-requirement.is-reserved {
+  color: #82b8d5;
+}
+.raid-slot-requirement .text-link {
+  font-size: 12px;
+}
+.raid-party-empty.has-reservation-control {
+  grid-column: 1 / -1;
+  padding: 10px;
+  height: auto;
+  min-height: 48px;
+}
+.raid-party-player > .raid-slot-requirement {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.raid-party-empty .raid-slot-requirement > span {
+  display: inline;
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  white-space: normal;
+}
+.raid-slot-requirement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.raid-slot-requirement > button.text-link {
+  background: transparent;
+  border: 0;
+  color: #e7bf75;
+  padding: 6px;
+  cursor: pointer;
+}
+.raid-slot-requirement > button.text-link:focus-visible { outline: 2px solid #e7bf75; outline-offset: 2px; }
+.raid-slot-requirement > button.text-link:disabled { opacity: 0.5; cursor: default; }

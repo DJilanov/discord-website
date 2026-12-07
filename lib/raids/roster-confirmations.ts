@@ -1,3 +1,4 @@
+import { requirementAt, requirementMatches, slotRequirementsSchema } from "./slot-requirements";
 import { createHash, randomUUID } from "node:crypto";
 import {
   Prisma,
@@ -859,6 +860,8 @@ export async function amendRoster(
             "Verify the replacement's availability and acknowledge the manual confirmation.",
           );
         const character = storedCharacterSchema.parse(replacement.character);
+        const requirement = removed.partyIndex !== null && removed.slotIndex !== null ? requirementAt(slotRequirementsSchema.parse(event.slotRequirements), {partyIndex:removed.partyIndex,slotIndex:removed.slotIndex}) : undefined;
+        if (requirement && !requirementMatches(requirement,{className:character.className,role:replacement.role})) throw new HttpError(409,"The replacement must match the class and role reserved for this slot.");
         const caps = z.record(z.string(), z.number()).parse(event.roleCaps);
         if (
           !replacement.member.active ||

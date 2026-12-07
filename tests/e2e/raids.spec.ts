@@ -2396,6 +2396,159 @@ test("Repeated roster drags between populated parties save without crashing Reac
   expect(errors).toEqual([]);
 });
 
+test("Leaders reserve class slots without blocking the signup pool", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120000);
+  const service = raidService(db, undefined, { deferDiscordPublication: true });
+  const members = await Promise.all(
+    memberIds
+      .slice(0, 3)
+      .map((id) => db.foreverMember.findUniqueOrThrow({ where: { id } })),
+  );
+  const id = await service.create(members[0], {
+    requestKey: randomUUID(),
+    game: "forever",
+    realm: "",
+    eventType: "raid",
+    title: "Synthetic class reservation",
+    raidName: "Barrow Deeps",
+    region: "EU",
+    faction: "Alliance",
+    ruleset: "PvP",
+    localStart: "2035-11-05T19:00",
+    durationMinutes: 120,
+    signupMinutesBefore: 15,
+    reserveMinutesBefore: 15,
+    capacity: 2,
+    roleCaps: { tank: 0, healer: 0, damage: 2 },
+    admission: "open",
+    description: "Synthetic browser fixture",
+    catalogId: null,
+    reserveLimit: 0,
+    allowDuplicates: false,
+    hardReserves: [],
+  });
+  const specs = [
+    { name: "Selected Warrior", className: "Warrior", specialization: "Fury" },
+    { name: "Waiting Warrior", className: "Warrior", specialization: "Fury" },
+    {
+      name: "Needed Shaman",
+      className: "Shaman",
+      specialization: "Enhancement",
+    },
+  ] as const;
+  for (const [index, member] of members.entries()) {
+    const character = await service.addCharacter(member, {
+      ...specs[index],
+      region: "EU",
+      faction: "Alliance",
+      ruleset: "PvP",
+    });
+    await service.signup(member, id, {
+      characterId: character.id,
+      specialization: character.specialization,
+      role: "damage",
+      acknowledge: true,
+    });
+  }
+  let event = await service.get(members[0], id);
+  await service.manage(members[0], id, {
+    action: "admit",
+    version: event.version,
+    signupId: event.signups.find(
+      (row) => row.character.name === "Selected Warrior",
+    )!.id,
+    status: "accepted",
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await signIn(context);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`/raids/${id}`);
+  await page
+    .getByRole("button", {
+      name: "Reserve class for Group 1 slot 2",
+      exact: true,
+    })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Reserve a roster slot",
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByLabel("Required class", { exact: true })
+    .selectOption("Shaman");
+  for (const width of [1440,390]) {
+    await page.setViewportSize({width,height:1000});
+    await dialog.screenshot({path:`artifacts/class-reservation-editor-${width}.png`});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+  await dialog
+    .getByRole("button", { name: "Save reservation", exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole("region", { name: "Group 1", exact: true })
+      .getByText("Shaman · any role needed", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Accept Waiting Warrior", exact: true })
+    .click();
+  await expect(page.getByText(/No matching slot is available/)).toBeVisible();
+  event = await service.get(members[0], id);
+  expect(event.signups.filter((row) => row.status === "accepted")).toHaveLength(
+    1,
+  );
+  await page
+    .getByRole("button", { name: "Accept Needed Shaman", exact: true })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Group 1", exact: true }),
+  ).toContainText("Needed Shaman");
+  await page
+    .getByRole("button", { name: "Bench Needed Shaman", exact: true })
+    .click();
+  await expect(
+    page
+      .getByRole("region", { name: "Group 1", exact: true })
+      .getByText("Shaman · any role needed", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("region", { name: "Group 1", exact: true })
+    .screenshot({ path: "artifacts/class-reserved-slot-mobile.png" });
+  await page
+    .getByRole("button", {
+      name: "Edit class reservation for Group 1 slot 2",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Edit class reservation", exact: true })
+    .getByRole("button", { name: "Remove reservation", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", {
+      name: "Reserve class for Group 1 slot 2",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Accept Waiting Warrior", exact: true })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Group 1", exact: true }),
+  ).toContainText("Waiting Warrior");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("Selected player cards expose bench and a manual attendance dialog", async ({ page, context }) => {
   const organizer = await db.foreverMember.findUniqueOrThrow({where:{id:memberIds[0]}});
   const event = await db.foreverRaidEvent.create({data:{requestKey:randomUUID(),requestHash:"a".repeat(64), organizerId:organizer.id, audience:discordIds, game:"forever", realm:"", eventType:"raid",title:"Synthetic manual attendance",reserveLimit:0,allowDuplicates:false,raidName:"Hyjal Summit",region:"EU",faction:"Alliance",ruleset:"PvP",description:"Synthetic browser fixture",startsAt:new Date("2035-11-05T18:00Z"),endsAt:new Date("2035-11-05T20:00Z"),signupClosesAt:new Date("2035-11-05T17:45Z"),reservesCloseAt:new Date("2035-11-05T17:45Z"),capacity:20,roleCaps:{tank:2,healer:4,damage:14},admission:"open",hardReserves:[]}});

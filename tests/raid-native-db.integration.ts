@@ -1,4 +1,5 @@
 import "../scripts/env";
+import { discordEventPanel } from "../lib/raids/discord-panel";
 import {
   publishRoster,
   previewRosterPublication,
@@ -319,7 +320,7 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
             filename.startsWith("035_") ||
             filename.startsWith("036_") ||
             filename.startsWith("038_") ||
-            filename.startsWith("039_")),
+            filename.startsWith("039_") || filename.startsWith("042_")),
       )
       .sort();
     for (const filename of migrations)
@@ -2921,6 +2922,206 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
         );
       },
     );
+    await context.test(
+      "class-reserved seats survive signups, edits, benching and concurrent claims",
+      async () => {
+        const eventId = await createEvent({
+          capacity: 2,
+          roleCaps: { tank: 0, healer: 0, damage: 2 },
+        });
+        let event = await service.get(members[0], eventId);
+        const policy = event.policyChecksum;
+        const requirements = [
+          { partyIndex: 0, slotIndex: 1, className: "Shaman", role: null },
+        ];
+        await assert.rejects(
+          service.manage(members[1], eventId, {
+            action: "set_slot_requirements",
+            version: event.version,
+            requirements,
+          }),
+          /organizer/,
+        );
+        await service.manage(members[0], eventId, {
+          action: "set_slot_requirements",
+          version: event.version,
+          requirements,
+        });
+        event = await service.get(members[0], eventId);
+        assert.equal(event.policyChecksum, policy);
+        assert.match(JSON.stringify(discordEventPanel(event,"https://example.test")),/Recruiting[\s\S]*Shaman/);
+        const warrior = await service.addCharacter(members[1], {
+          name: "Reserved Warrior",
+          className: "Warrior",
+          specialization: "Fury",
+          region: "EU",
+          faction: "Alliance",
+          ruleset: "PvP",
+        });
+        const other = await service.addCharacter(members[3], {
+          name: "Waiting Warrior",
+          className: "Warrior",
+          specialization: "Fury",
+          region: "EU",
+          faction: "Alliance",
+          ruleset: "PvP",
+        });
+        const shaman = await service.addCharacter(members[2], {
+          name: "Reserved Shaman",
+          className: "Shaman",
+          specialization: "Enhancement",
+          region: "EU",
+          faction: "Alliance",
+          ruleset: "PvP",
+        });
+        for (const [member, character] of [
+          [members[1], warrior],
+          [members[3], other],
+          [members[2], shaman],
+        ] as const)
+          await service.signup(member, eventId, {
+            characterId: character.id,
+            specialization: character.specialization,
+            role: "damage",
+            acknowledge: true,
+          });
+        event = await service.get(members[0], eventId);
+        const selected = event.signups.filter(
+          (row) => row.status === "accepted",
+        );
+        assert.equal(selected.length, 2);
+        const s = selected.find((row) => row.character.className === "Shaman")!;
+        assert.equal(s.slotIndex, 1);
+        assert(!discordEventPanel(event,"https://example.test").embeds[0].fields.some((field)=>field.name.includes("class-reserved")));
+        const waiting = event.signups.find((row) => row.status === "bench")!;
+        assert.equal(waiting.character.className, "Warrior");
+        await assert.rejects(
+          service.manage(members[0], eventId, {
+            action: "edit_signup_character",
+            version: event.version,
+            signupId: s.id,
+            character: {
+              className: "Mage",
+              specialization: "Frost",
+              clearReserves: true,
+            },
+          }),
+          /reserved for/,
+        );
+        await assert.rejects(
+          service.manage(members[0], eventId, {
+            action: "set_roster_layout",
+            version: event.version,
+            assignments: selected.map((row) => ({
+              signupId: row.id,
+              partyIndex: 0,
+              slotIndex: row.slotIndex === 1 ? 0 : 1,
+            })),
+          }),
+          /reserved for/,
+        );
+        await assert.rejects(
+          database.foreverRaidSignup.update({
+            where: { id: s.id },
+            data: {
+              character: {
+                ...s.character,
+                className: "Warrior",
+                specialization: "Fury",
+              },
+            },
+          }),
+          /reserved for another/,
+        );
+        await assert.rejects(
+          edit(eventId, {
+            capacity: 1,
+            roleCaps: { tank: 0, healer: 0, damage: 1 },
+          }),
+          /reservations|confirmed roster/,
+        );
+        await service.manage(members[0], eventId, {
+          action: "admit",
+          version: event.version,
+          signupId: s.id,
+          status: "bench",
+        });
+        event = await service.get(members[0], eventId);
+        assert.deepEqual(event.slotRequirements, requirements);
+        await assert.rejects(
+          service.manage(members[0], eventId, {
+            action: "admit",
+            version: event.version,
+            signupId: waiting.id,
+            status: "accepted",
+          }),
+          /reserved for other/,
+        );
+        await service.manage(members[0], eventId, {
+          action: "set_slot_requirements",
+          version: event.version,
+          requirements: [],
+        });
+        event = await service.get(members[0], eventId);
+        await service.manage(members[0], eventId, {
+          action: "admit",
+          version: event.version,
+          signupId: waiting.id,
+          status: "accepted",
+        });
+        assert.equal(
+          (await service.get(members[0], eventId)).signups.filter(
+            (row) => row.status === "accepted",
+          ).length,
+          2,
+        );
+        const race = await createEvent({
+          capacity: 1,
+          roleCaps: { tank: 0, healer: 0, damage: 1 },
+          slotRequirements: [
+            {
+              partyIndex: 0,
+              slotIndex: 0,
+              className: "Shaman",
+              role: "damage",
+            },
+          ],
+        });
+        const second = await service.addCharacter(members[1], {
+          name: "Second Shaman",
+          className: "Shaman",
+          specialization: "Enhancement",
+          region: "EU",
+          faction: "Alliance",
+          ruleset: "PvP",
+        });
+        await Promise.all(
+          (
+            [
+              [members[1], second],
+              [members[2], shaman],
+            ] as const
+          ).map(([member, character]) =>
+            service.signup(member, race, {
+              characterId: character.id,
+              specialization: character.specialization,
+              role: "damage",
+              acknowledge: true,
+            }),
+          ),
+        );
+        const raced = await service.get(members[0], race);
+        assert.equal(
+          raced.signups.filter((row) => row.status === "accepted").length,
+          1,
+        );
+        assert.equal(
+          raced.signups.filter((row) => row.status === "bench").length,
+          1,
+        );
+      },
+    );
+
   } finally {
     for (const [key, value] of Object.entries(oldSettings)) {
       if (value === undefined) delete process.env[key];

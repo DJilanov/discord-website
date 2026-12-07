@@ -159,6 +159,7 @@ test("Private pilot PostgreSQL: concurrency, authorization, reserves and immutab
         "036_raid_signup_import",
         "038_raid_leadership",
         "039_raid_roster_confirmations",
+        "042_raid_slot_requirements",
       ],
       members: MemberIdentity[] = [];
     for (const migration of roleMigrations)

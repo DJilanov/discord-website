@@ -1,4 +1,5 @@
 import { eventSchema, type EventInput, type EventSettings } from "./contracts";
+import type { SlotRequirement } from "./slot-requirements";
 import { jsonChecksum } from "./json";
 
 interface FollowupSource extends Omit<
@@ -8,6 +9,7 @@ interface FollowupSource extends Omit<
   | "signupMinutesBefore"
   | "reserveMinutesBefore"
 > {
+  slotRequirements?: SlotRequirement[];
   startsAt: Date;
   endsAt: Date;
   signupClosesAt: Date;
@@ -53,6 +55,7 @@ export function followupEventInput(
       ),
     ),
     capacity: source.capacity,
+    ...(source.slotRequirements?.length ? {slotRequirements:source.slotRequirements}: {}),
     roleCaps: source.roleCaps,
     admission: source.admission,
     catalogId: source.catalogId,

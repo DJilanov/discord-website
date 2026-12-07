@@ -41,6 +41,7 @@ test("next-run creation copies leaders, preparation and loot settings with fresh
       endsAt: new Date("2026-12-11T21:00Z"),
       signupClosesAt: new Date("2026-12-11T18:30Z"),
       reservesCloseAt: new Date("2026-12-11T18:00Z"),
+      slotRequirements:[{partyIndex:3,slotIndex:4,className:"Shaman",role:"healer"}],
       capacity: 20,
       roleCaps: { tank: 2, healer: 4, damage: 14 },
       admission: "open",
@@ -56,6 +57,7 @@ test("next-run creation copies leaders, preparation and loot settings with fresh
     "1565932273944231957",
   );
   assert.equal(input.durationMinutes, 120);
+  assert.deepEqual(input.slotRequirements,[{partyIndex:3,slotIndex:4,className:"Shaman",role:"healer"}]);
   assert.equal(input.signupMinutesBefore, 30);
   assert.equal(input.reserveMinutesBefore, 60);
   assert.equal(input.leaderName, "DJ");

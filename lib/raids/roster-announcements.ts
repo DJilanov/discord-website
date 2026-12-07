@@ -1,3 +1,4 @@
+import { recruitmentNeeds, slotRequirementsSchema } from "./slot-requirements";
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import path from "node:path";
@@ -34,6 +35,7 @@ export interface RosterAnnouncement {
   cancelled: boolean;
   capacity: number;
   players: RosterPlayer[];
+  recruitmentNeeds?: string;
 }
 
 function marker(eventId: string): string {
@@ -110,6 +112,7 @@ export function rosterAnnouncementMessage(
     : [
         `**ROSTER READY** · ${roster.signupClosed ? "🔒 Signups closed" : "Signups open"} · **${selectedCount ? `${confirmed}/${selectedCount} confirmed` : "No players selected"}** · ${roster.capacity} planned seats`,
         `📅 **Start** <t:${Math.floor(roster.startsAt.getTime() / 1000)}:f>\n⏰ **Reply by** <t:${Math.floor(roster.deadline.getTime() / 1000)}:f>`,
+        ...(roster.recruitmentNeeds ? [`**Recruiting:** ${roster.recruitmentNeeds}`] : []),
         "Reply in your bot DM or use **My signup** on the signup post.",
       ].join("\n\n");
   return nativeMessageSchema.parse({
@@ -453,6 +456,7 @@ export async function runRosterAnnouncements(
         cancelled: event.status === "cancelled",
         capacity: event.capacity,
         players: rosterPlayers(event.signups, invitations),
+        recruitmentNeeds: recruitmentNeeds(slotRequirementsSchema.parse(event.slotRequirements),event.signups),
       },
       settings,
       requestFactory(settings),
