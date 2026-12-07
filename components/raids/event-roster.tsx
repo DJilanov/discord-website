@@ -39,6 +39,7 @@ import {
 } from "@/lib/raids/roster-layout";
 import { CharacterPortrait, RoleIcon } from "./character-picker";
 import { SignupCharacterEditor } from "./signup-character-editor";
+import { ManualAttendanceButton } from "./manual-attendance-button";
 
 interface RosterStyle extends CSSProperties {
   "--raid-class-color"?: string;
@@ -261,17 +262,20 @@ function SortableRosterEntry({
           </label>
           {canAdmit && (
             <button
-              className="icon-button"
+              className="button secondary raid-bench-button"
               type="button"
               disabled={busy}
               title="Move to bench"
               aria-label={`Bench ${signup.character.name}`}
               onClick={() => onBench(signup.id)}
             >
-              <UserMinus size={16} />
+              <UserMinus size={16} /> Bench
             </button>
           )}
         </div>
+      )}
+      {canAdmit && event.isOrganizer && event.rosterPublished && !["confirmed", "manual", "declined", "revoked", "changed"].includes(signup.attendanceReply ?? "pending") && (
+        <ManualAttendanceButton event={event} signup={signup} disabled={busy} />
       )}
     </li>
   );

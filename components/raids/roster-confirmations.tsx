@@ -505,7 +505,7 @@ export function RosterConfirmations({
                         setReasonFor({ id: invite.id, manual: true })
                       }
                     >
-                      Record manual verification
+                      Confirm manually
                     </button>
                   )}
                   {["blocked", "failed"].includes(invite.delivery) && (
@@ -606,8 +606,9 @@ export function RosterConfirmations({
                       className="button primary"
                       disabled={
                         busy ||
-                        !["pending", "manual"].includes(invite.state) ||
-                        Date.parse(invite.deadline) <= now
+                        !["pending", "expired", "manual"].includes(invite.state) ||
+                        ["cancelled", "finished"].includes(event.status) ||
+                        Date.parse(invite.offer.endsAt) <= now
                       }
                       onClick={() =>
                         void mutate(

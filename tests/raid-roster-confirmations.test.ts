@@ -160,13 +160,27 @@ test("Declines need a short private reason and preparation links require HTTPS",
     }).success,
   );
 });
-test("Expired and revoked invitations do not offer a usable confirmation button", () => {
-  for (const state of ["expired", "revoked", "changed", "declined"] as const) {
+test("Overdue active invitations keep confirmation available; obsolete offers stay disabled", () => {
+  for (const state of ["pending", "expired"] as const) {
     const view = invitation();
     view.state = state;
     view.deadline = "2020-01-01T00:00:00.000Z";
-    const message = rosterInvitationMessage(view);
-    const control = message.components[0].components[0];
-    assert("disabled" in control && control.disabled === true);
+    const control = rosterInvitationMessage(view).components[0].components[0];
+    assert("disabled" in control && !control.disabled);
   }
+  for (const state of [
+    "revoked",
+    "changed",
+    "declined",
+    "confirmed",
+  ] as const) {
+    const view = invitation();
+    view.state = state;
+    const control = rosterInvitationMessage(view).components[0].components[0];
+    assert("disabled" in control && control.disabled);
+  }
+  const ended = invitation();
+  ended.offer.endsAt = "2020-01-01T00:00:00.000Z";
+  const control = rosterInvitationMessage(ended).components[0].components[0];
+  assert("disabled" in control && control.disabled);
 });

@@ -20,7 +20,7 @@ export function rosterReplyLabel(state: string): string {
     pending: "Selected · awaiting your reply",
     confirmed: "Attendance confirmed",
     declined: "Declined",
-    expired: "No response by the deadline",
+    expired: "Selected · awaiting your reply",
     changed: "Raid details changed · updated invitation needed",
     revoked: "Invitation no longer active",
     manual: "Attendance verified by the leader",
@@ -40,7 +40,7 @@ export function rosterButtons(invitation: InvitationView): NativeButton[] {
       custom_id: rosterControl(invitation, "confirm"),
       disabled:
         !live ||
-        Date.parse(invitation.deadline) <= Date.now() ||
+        Date.parse(invitation.offer.endsAt) <= Date.now() ||
         invitation.state === "confirmed",
     },
     {

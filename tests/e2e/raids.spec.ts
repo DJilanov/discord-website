@@ -2396,6 +2396,45 @@ test("Repeated roster drags between populated parties save without crashing Reac
   expect(errors).toEqual([]);
 });
 
+test("Selected player cards expose bench and a manual attendance dialog", async ({ page, context }) => {
+  const organizer = await db.foreverMember.findUniqueOrThrow({where:{id:memberIds[0]}});
+  const event = await db.foreverRaidEvent.create({data:{requestKey:randomUUID(),requestHash:"a".repeat(64), organizerId:organizer.id, audience:discordIds, game:"forever", realm:"", eventType:"raid",title:"Synthetic manual attendance",reserveLimit:0,allowDuplicates:false,raidName:"Hyjal Summit",region:"EU",faction:"Alliance",ruleset:"PvP",description:"Synthetic browser fixture",startsAt:new Date("2035-11-05T18:00Z"),endsAt:new Date("2035-11-05T20:00Z"),signupClosesAt:new Date("2035-11-05T17:45Z"),reservesCloseAt:new Date("2035-11-05T17:45Z"),capacity:20,roleCaps:{tank:2,healer:4,damage:14},admission:"open",hardReserves:[]}});
+  const service=raidService(db);
+  const character=await service.addCharacter(organizer,{name:"Manual Hero",className:"Warrior",specialization:"Fury",region:"EU",faction:"Alliance",ruleset:"PvP"});
+  await service.signup(organizer,event.id,{characterId:character.id,specialization:"Fury",role:"damage",acknowledge:true});
+  let view=await service.get(organizer,event.id);
+  const signup=view.signups[0];
+  await service.manage(organizer,event.id,{action:"admit",version:view.version,signupId:signup.id,status:"accepted"});
+  view=await service.get(organizer,event.id);
+  const publication=await db.foreverRaidRosterPublication.create({data:{eventId:event.id,actorId:organizer.id,requestKey:randomUUID(),requestHash:"a".repeat(64),deadline:new Date("2020-01-01"),preparation:{},roster:[]}});
+  let savedReason="";
+  await page.route(`**/api/raids/${event.id}/confirmations`,async(route):Promise<void>=>{
+    if(route.request().method()==="POST"){
+      const body=z.object({operation:z.literal("manual"),invitationId:z.string(),reason:z.string()}).parse(route.request().postDataJSON());savedReason=body.reason;
+    }
+    await route.fulfill({json:{organizer:true,version:view.version,latestAmendment:0,invitations:[{id:randomUUID(),signupId:signup.id,version:1,state:"expired",deadline:"2020-01-01T00:00:00.000Z",repliedAt:null,reason:null,delivery:"sent",directMessages:true,preparation:{musterMinutes:15,meeting:"",voiceUrl:"",guideUrl:"",general:"Synthetic rules",tank:"",healer:"",damage:"",reminders:false},offer:{title:event.title,game:"forever",raidName:event.raidName,realm:"",character:signup.character,role:"damage",partyIndex:0,startsAt:event.startsAt.toISOString(),endsAt:event.endsAt.toISOString(),organizerId:organizer.id,organizerDiscordId:organizer.discordId,leader:"Synthetic leader",description:"Synthetic rules",policyChecksum:"a".repeat(64),reserveLimit:0,allowDuplicates:false,hardReserves:[],discordUrl:"https://discord.com/channels/1411533815356194968/1557000000000000012/1557000000000000013"}}]}});
+  });
+  try{
+    await signIn(context);await page.setViewportSize({width:390,height:900});await page.goto(`/raids/${event.id}`);
+    const group=page.getByRole("region",{name:"Group 1",exact:true});
+    await expect(group.getByRole("button",{name:"Bench Manual Hero",exact:true})).toHaveText(/Bench/);
+    await group.screenshot({path:"artifacts/attendance-card-mobile.png"});
+    await group.getByRole("button",{name:"Confirm Manual Hero manually",exact:true}).click();
+    const dialog=page.getByRole("dialog",{name:"Confirm Manual Hero manually",exact:true});await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("button",{name:"Confirm attendance",exact:true})).toBeDisabled();
+    await dialog.getByLabel("How did you verify attendance?").fill("Confirmed together in voice");
+    await dialog.screenshot({path:"artifacts/manual-attendance-mobile.png"});
+    await dialog.getByRole("button",{name:"Confirm attendance",exact:true}).click();
+    await expect(dialog).not.toBeVisible();expect(savedReason).toBe("Confirmed together in voice");
+    await group.getByRole("button",{name:"Bench Manual Hero",exact:true}).click();
+    await expect(page.getByRole("region",{name:"Bench",exact:true})).toContainText("Manual Hero");
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }finally{
+    await db.$executeRawUnsafe('ALTER TABLE "ForeverRaidRosterPublication" DISABLE TRIGGER USER');
+    try{await db.foreverRaidRosterPublication.delete({where:{id:publication.id}});}finally{await db.$executeRawUnsafe('ALTER TABLE "ForeverRaidRosterPublication" ENABLE TRIGGER USER');}
+  }
+});
+
 test("Finishing a raid offers next week's date and a clear invitation flow", async ({ page, context }) => {
   test.setTimeout(120000);
   const baseline = {

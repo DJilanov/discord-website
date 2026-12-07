@@ -524,17 +524,13 @@ export async function replyToRoster(
           409,
           "This invitation is no longer active. No place has been claimed.",
         );
-      const publication =
-        await client.foreverRaidRosterPublication.findUniqueOrThrow({
-          where: { id: invitation.publicationId },
-        });
       if (input.choice === "confirmed") {
         if (!signup.member.active || !raidAudienceIncludes(event, actorId))
           throw new HttpError(403, "Member access is no longer active.");
-        if (publication.deadline <= new Date() || event.endsAt <= new Date())
+        if (event.endsAt <= new Date())
           throw new HttpError(
             409,
-            "The reply deadline passed. Ask the organizer to reopen the invitation.",
+            "This raid has ended. Attendance confirmation is closed.",
           );
         if (
           rosterTerms(rosterOffer(event, signup), invitation.guildId) !==
@@ -617,6 +613,8 @@ export async function manuallyConfirmRoster(
     if (
       !signup ||
       signup.status !== "accepted" ||
+      ["cancelled", "finished"].includes(event.status) ||
+      event.endsAt <= new Date() ||
       ["declined", "revoked", "changed"].includes(invitation.state) ||
       rosterTerms(rosterOffer(event, signup), invitation.guildId) !==
         invitation.termsHash

@@ -2829,7 +2829,7 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
       },
     );
     await context.test(
-      "Ambiguous DM sends reconcile a receipt without a duplicate; channel-only and expired invitations stay honest",
+      "Ambiguous DM sends reconcile a receipt without a duplicate; overdue invitations can still be confirmed",
       async () => {
         const eventId = await createEvent();
         await act(members[1], await open(eventId, members[1]), "confirm");
@@ -2887,27 +2887,16 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
           "sent",
         );
         await new Promise((resolve) => setTimeout(resolve, 1900));
-        await assert.rejects(
-          replyToRoster(
-            members[1].discordId,
-            {
-              requestKey: randomUUID(),
-              invitationId: invite.id,
-              version: invite.version,
-              choice: "confirmed",
-              reason: "",
-            },
-            database,
-            async () => "member",
-          ),
-          /deadline passed/,
-        );
         await reconcileRosterInvitations(database);
-        assert.equal(
-          (await rosterDashboard(members[0], eventId, database)).invitations[0]
-            .state,
-          "expired",
-        );
+        assert.equal((await rosterDashboard(members[0], eventId, database)).invitations[0].state, "expired");
+        const lateReply = await replyToRoster(members[1].discordId, {
+          requestKey: randomUUID(), invitationId: invite.id, version: invite.version, choice: "confirmed", reason: "",
+        }, database, async () => "member");
+        assert.equal(lateReply.state, "confirmed");
+        await database.foreverRaidEvent.update({where:{id:eventId},data:{startsAt: new Date(Date.now() - 7200000), endsAt: new Date(Date.now() - 1), signupClosesAt: new Date(Date.now() - 8100000), reservesCloseAt: new Date(Date.now() - 8100000)}});
+        await assert.rejects(replyToRoster(members[1].discordId, {
+          requestKey: randomUUID(), invitationId: invite.id, version: invite.version, choice: "confirmed", reason: "",
+        }, database, async () => "member"), /raid has ended/);
         const oldNote = await database.foreverRaidRosterResponse.create({
           data: {
             invitationId: invite.id,
