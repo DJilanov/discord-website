@@ -2462,6 +2462,8 @@ test("Leaders reserve class slots without blocking the signup pool", async ({
     )!.id,
     status: "accepted",
   });
+  event = await service.get(members[0],id);
+  await service.manage(members[0],id,{action:"set_roster_layout",version:event.version,assignments:event.signups.filter(row=>row.status==="accepted").map(row=>({signupId:row.id,partyIndex:0,slotIndex:1}))});
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await signIn(context);
@@ -2469,7 +2471,7 @@ test("Leaders reserve class slots without blocking the signup pool", async ({
   await page.goto(`/raids/${id}`);
   await page
     .getByRole("button", {
-      name: "Reserve class for Group 1 slot 2",
+      name: "Reserve class for Group 1 slot 1",
       exact: true,
     })
     .click();
@@ -2521,7 +2523,7 @@ test("Leaders reserve class slots without blocking the signup pool", async ({
     .screenshot({ path: "artifacts/class-reserved-slot-mobile.png" });
   await page
     .getByRole("button", {
-      name: "Edit class reservation for Group 1 slot 2",
+      name: "Edit class reservation for Group 1 slot 1",
       exact: true,
     })
     .click();
@@ -2531,7 +2533,7 @@ test("Leaders reserve class slots without blocking the signup pool", async ({
     .click();
   await expect(
     page.getByRole("button", {
-      name: "Reserve class for Group 1 slot 2",
+      name: "Reserve class for Group 1 slot 1",
       exact: true,
     }),
   ).toBeVisible();

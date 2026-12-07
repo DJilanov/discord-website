@@ -365,7 +365,23 @@ function PartyColumn({
     accept: "roster-signup",
     disabled: !editable || busy || party.signups.length >= party.capacity,
   });
-  const positions = rosterAssignments([party], event.slotRequirements ?? []);
+  const storedPositions =
+    party.signups.every(
+      (signup) =>
+        signup.partyIndex === party.index &&
+        typeof signup.slotIndex === "number" &&
+        signup.slotIndex >= 0 &&
+        signup.slotIndex < party.capacity,
+    ) &&
+    new Set(party.signups.map((signup) => signup.slotIndex)).size ===
+      party.signups.length;
+  const positions = storedPositions
+    ? party.signups.map((signup) => ({
+        signupId: signup.id,
+        partyIndex: party.index,
+        slotIndex: signup.slotIndex!,
+      }))
+    : rosterAssignments([party], event.slotRequirements ?? []);
   const cells = Array.from({ length: party.capacity }, (_, slotIndex) => {
     const assignment = positions.find((row) => row.slotIndex === slotIndex);
     const signup = assignment
@@ -673,6 +689,7 @@ export function EventRoster({
   );
   const [saving, setSaving] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [layoutError, setLayoutError] = useState("");
   const [editingSignup, setEditingSignup] = useState<SignupView | null>(null);
   const editor =
     event.isOrganizer && open && editingSignup ? (
@@ -703,6 +720,7 @@ export function EventRoster({
   ).length;
 
   async function persist(next: RosterParty[], message: string): Promise<void> {
+    setLayoutError("");
     if (sameRosterLayout(templates, next)) {
       setPartyIds(idsFromParties(templates));
       return;
@@ -712,7 +730,7 @@ export function EventRoster({
       const requirement=requirementAt(event.slotRequirements ?? [],assignment);
       const signup=signupMap.get(assignment.signupId)!;
       if (requirement && !requirementMatches(requirement,{className:signup.character.className,role:signup.role})) {
-        setAnnouncement(`Group ${assignment.partyIndex+1} has a slot reserved for ${requirement.className}. Move a matching player or change the reservation first.`);
+        setLayoutError(`Group ${assignment.partyIndex+1} has a slot reserved for ${requirement.className}. Move a matching player or change the reservation first.`);
         setPartyIds(idsFromParties(templates));return;
       }
     }
@@ -931,7 +949,8 @@ export function EventRoster({
           ))}
         </div>
       </DragDropProvider>
-      <p className={announcement.includes("reserved for") ? "raid-notice warning" : "sr-only"} aria-live="polite">
+      {layoutError && <p className="raid-notice warning" role="alert">{layoutError}</p>}
+      <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
 

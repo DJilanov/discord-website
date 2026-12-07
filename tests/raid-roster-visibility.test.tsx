@@ -182,3 +182,10 @@ test("class-reserved holes are visible without counting a fake player or exposin
     assert.equal($(".raid-slot-requirement button").length>0,owner);
   }
 });
+
+test("reservation buttons address actual empty positions after a middle slot is vacated",()=>{
+ const event=rosterFixture();event.signups[0]={...event.signups[0],status:"accepted",partyIndex:0,slotIndex:3};
+ const summary=summarizeEventRoster(event.signups,event.capacity,event.roleCaps,true);
+ const markup=renderToStaticMarkup(<EventRoster event={event} roster={summary} open busy={false} onAdmit={():void=>{}} onSaveLayout={async():Promise<boolean>=>true}/>);
+ const $=load(markup);assert.equal($('button[aria-label="Reserve class for Group 1 slot 4"]').length,0);assert.equal($('button[aria-label="Reserve class for Group 1 slot 1"]').length,1);
+});

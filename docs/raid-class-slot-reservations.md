@@ -33,7 +33,8 @@ into the new run.
 
 - `lib/raids/slot-requirements.ts`: schema, matching, free-seat selection and needs.
 - `lib/raids/roster-layout.ts`: reserved positions survive compact party arrays,
-  reorder operations and empty holes.
+  reorder operations and empty holes. Empty-slot controls use actual stored
+  coordinates, including gaps that existed before a reservation was added.
 - The existing raid service checks admission, imported signups, character edits,
   layout changes, settings changes and final roster locking. Locked replacements
   retain the explicit amendment workflow.

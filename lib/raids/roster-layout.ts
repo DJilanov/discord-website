@@ -66,8 +66,8 @@ export function buildRosterParties(
       RAID_PARTY_SIZE,
       Math.max(0, capacity - index * RAID_PARTY_SIZE),
     ),
-    signups: partySlots.filter(
-      (signup): signup is SignupView => signup !== null,
+    signups: partySlots.flatMap((signup, slotIndex) =>
+      signup ? [{ ...signup, partyIndex: index, slotIndex }] : [],
     ),
   }));
 }
