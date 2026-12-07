@@ -183,9 +183,14 @@ test("class-reserved holes are visible without counting a fake player or exposin
   }
 });
 
-test("reservation buttons address actual empty positions after a middle slot is vacated",()=>{
- const event=rosterFixture();event.signups[0]={...event.signups[0],status:"accepted",partyIndex:0,slotIndex:3};
- const summary=summarizeEventRoster(event.signups,event.capacity,event.roleCaps,true);
- const markup=renderToStaticMarkup(<EventRoster event={event} roster={summary} open busy={false} onAdmit={():void=>{}} onSaveLayout={async():Promise<boolean>=>true}/>);
- const $=load(markup);assert.equal($('button[aria-label="Reserve class for Group 1 slot 4"]').length,0);assert.equal($('button[aria-label="Reserve class for Group 1 slot 1"]').length,1);
+test("reservation buttons address actual positions, including normalized legacy signups",()=>{
+ for(const legacy of [false,true]){
+  const event=rosterFixture();event.signups[0]={...event.signups[0],status:"accepted",partyIndex:0,slotIndex:3};
+  if(legacy)event.signups.push({...event.signups[0],id:"legacy-signup",partyIndex:null,slotIndex:null});
+  const summary=summarizeEventRoster(event.signups,event.capacity,event.roleCaps,true);
+  const markup=renderToStaticMarkup(<EventRoster event={event} roster={summary} open busy={false} onAdmit={():void=>{}} onSaveLayout={async():Promise<boolean>=>true}/>);
+  const $=load(markup);assert.equal($('button[aria-label="Reserve class for Group 1 slot 4"]').length,0);
+  assert.equal($(`button[aria-label="Reserve class for Group 1 slot ${legacy?2:1}"]`).length,1);
+  assert.equal($(".raid-party-player").length,legacy?2:1);
+ }
 });

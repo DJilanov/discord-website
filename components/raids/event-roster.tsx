@@ -681,8 +681,8 @@ export function EventRoster({
     [event.capacity, event.signups, event.slotRequirements],
   );
   const signupMap = useMemo(
-    () => new Map(event.signups.map((signup) => [signup.id, signup])),
-    [event.signups],
+    () => new Map([...event.signups, ...templates.flatMap((party) => party.signups)].map((signup) => [signup.id, signup])),
+    [event.signups, templates],
   );
   const [partyIds, setPartyIds] = useState<PartyIdMap>(() =>
     idsFromParties(templates),
