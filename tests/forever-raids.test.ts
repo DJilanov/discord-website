@@ -417,7 +417,7 @@ test("Future phase planning has no thirty-day cap; invalid quotas and missing ca
     true,
   );
 });
-test("Tank targets permit extra tanks while capacity and other role limits remain enforced", (): void => {
+test("Tank and healer targets allow extra selections while capacity and DPS limits stay enforced", (): void => {
   const selected = [
     { id: "tank-one", role: "tank", status: "accepted" },
     { id: "tank-two", role: "tank", status: "accepted" },
@@ -442,15 +442,12 @@ test("Tank targets permit extra tanks while capacity and other role limits remai
       "tank-three",
     ),
   );
-  for (const role of ["healer", "damage"] as const)
-    assert(
-      !seatAvailable(
-        [{ id: "existing", role, status: "accepted" }],
-        role,
-        10,
-        caps,
-      ),
-    );
+  const healers = Array.from({ length: 2 }, (_, index) => ({ id: `healer-${index}`, role: "healer", status: "accepted" }));
+  assert(seatAvailable(healers, "healer", 3, { ...caps, healer: 2 }));
+  assert(seatAvailable(healers, "healer", 3, { ...caps, healer: 0 }));
+  assert(!seatAvailable([...healers, { id: "other", role: "tank", status: "accepted" }], "healer", 3, caps));
+  assert(seatAvailable([...healers, { id: "third", role: "healer", status: "accepted" }], "healer", 3, caps, "third"));
+  assert(!seatAvailable([{ id: "existing", role: "damage", status: "accepted" }], "damage", 10, caps));
 });
 test("Snapshot checksum survives PostgreSQL JSONB key reordering", () => {
   assert.equal(

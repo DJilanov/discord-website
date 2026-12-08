@@ -19,6 +19,16 @@ No real signup was changed by the investigation or release. Read-only inspection
 after deployment found Crusty Mouth already selected in the reported raid, with
 10 selected players out of 10.
 
+## December 8: healer targets
+
+The same advisory behavior now applies to healers. Leaders can select a third
+healer when the target is two, provided the event has space. The website labels
+the setting **Healer target** and shows an excess-healer warning. Automatic
+admission, signup updates, event edits and locked-roster replacements use this
+policy consistently. Total capacity, DPS limits, class/role reservations and
+attendance confirmation remain enforced. No player is automatically selected by
+the release.
+
 ## Verification
 
 Source commit: `b0145f58738bd24558268e5b581fc142688a1b8f`.

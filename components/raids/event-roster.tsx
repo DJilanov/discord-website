@@ -769,9 +769,10 @@ export function EventRoster({
     [event.game, event.roleCaps, event.signups, event.slotRequirements, parties],
   );
   const arrangeAllowed = event.isOrganizer && event.status === "open";
-  const selectedTanks = roster.confirmed.filter(
-    (signup) => signup.role === "tank",
-  ).length;
+  const exceededTargets = (["tank", "healer"] as const).flatMap((role) => {
+    const selected = roster.confirmed.filter((signup) => signup.role === role).length;
+    return selected > event.roleCaps[role] ? [{ role, selected }] : [];
+  });
 
   async function persist(next: RosterParty[], message: string): Promise<void> {
     setLayoutError("");
@@ -891,13 +892,12 @@ export function EventRoster({
   return (
     <div className="raid-visual-roster raid-party-roster">
       {recruitmentNeeds(event.slotRequirements ?? [],event.signups) && <p className="raid-notice" role="status"><strong>Recruiting:</strong> {recruitmentNeeds(event.slotRequirements ?? [],event.signups)}. These places are reserved; other players can still sign up.</p>}
-      {event.isOrganizer && selectedTanks > event.roleCaps.tank && (
-        <p className="raid-notice warning" role="status">
-          {selectedTanks} tanks selected · target {event.roleCaps.tank}.
-          Additional tanks are allowed within the {event.capacity}-player raid
-          limit.
+      {event.isOrganizer && exceededTargets.map(({ role, selected }) => (
+        <p key={role} className="raid-notice warning" role="status">
+          {selected} {role}s selected · target {event.roleCaps[role]}.
+          Additional {role}s are allowed within the {event.capacity}-player raid limit.
         </p>
-      )}
+      ))}
       {event.isOrganizer && <label className="raid-build-filter">Available role<select aria-label="Available role" value={availableRole} onChange={(input) => onAvailableRoleChange?.(input.currentTarget.value as RaidRole | "all")}><option value="all">All available players</option><option value="tank">Can tank · MS or OS</option><option value="healer">Can heal · MS or OS</option><option value="damage">Can DPS · MS or OS</option></select></label>}
       {availableRole !== "all" && !filteredWaiting.some((section) => section.signups.length) && <p className="fine-print" role="status">No waiting players offer this role.</p>}
       {event.admission === "open" && waitingLists[0]}

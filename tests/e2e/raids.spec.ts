@@ -484,11 +484,13 @@ test.afterAll(async () => {
     await db.$disconnect();
   }
 });
-test("Tank targets allow a third tank and roster errors remain visible", async ({
+for (const role of ["tank", "healer"] as const) test(`${role} targets allow a third selection and roster errors remain visible`, async ({
   page,
   context,
 }) => {
   test.setTimeout(120000);
+  const prefix = role === "tank" ? "Target" : "Zzhealer";
+  const names = ["Alpha", "Beta", "Gamma"].map((suffix) => `${prefix} ${suffix}`);
   const service = raidService(db);
   const members = await Promise.all(
     memberIds.map((id) =>
@@ -500,7 +502,7 @@ test("Tank targets allow a third tank and roster errors remain visible", async (
     game: "forever",
     realm: "",
     eventType: "raid",
-    title: "Synthetic tank target browser check",
+    title: `Synthetic ${role} target browser check`,
     raidName: "Barrow Deeps",
     region: "EU",
     faction: "Alliance",
@@ -521,17 +523,17 @@ test("Tank targets allow a third tank and roster errors remain visible", async (
   });
   for (const [index, member] of members.entries()) {
     const character = await service.addCharacter(member, {
-      name: ["Target Alpha", "Target Beta", "Target Gamma"][index],
-      className: "Warrior",
-      specialization: "Protection",
+      name: names[index],
+      className: role === "tank" ? "Warrior" : "Shaman",
+      specialization: role === "tank" ? "Protection" : "Restoration",
       region: "EU",
       faction: "Alliance",
       ruleset: "PvP",
     });
     await service.signup(member, id, {
       characterId: character.id,
-      specialization: "Protection",
-      role: "tank",
+      specialization: role === "tank" ? "Protection" : "Restoration",
+      role,
       acknowledge: true,
     });
     if (index < 2) {
@@ -549,16 +551,16 @@ test("Tank targets allow a third tank and roster errors remain visible", async (
   }
   const before = await service.get(members[0], id);
   const third = before.signups.find(
-    (row) => row.character.name === "Target Gamma",
+    (row) => row.character.name === names[2],
   )!;
   await signIn(context);
   await page.goto(`/raids/${id}`);
   await expect(page.locator(".raid-notice.warning")).toHaveCount(0);
   await page
-    .getByRole("button", { name: "Accept Target Gamma", exact: true })
+    .getByRole("button", { name: `Accept ${names[2]}`, exact: true })
     .click();
   const warning = page.locator(".raid-notice.warning");
-  await expect(warning).toContainText("3 tanks selected · target 2");
+  await expect(warning).toContainText(`3 ${role}s selected · target 2`);
   expect(
     (await db.foreverRaidSignup.findUniqueOrThrow({ where: { id: third.id } }))
       .status,
@@ -573,7 +575,7 @@ test("Tank targets allow a third tank and roster errors remain visible", async (
       ),
     ).toBe(true);
     await page.screenshot({
-      path: `artifacts/tank-target-warning-${width}.png`,
+      path: `artifacts/${role}-target-warning-${width}.png`,
     });
   }
   await page.route(`**/api/raids/${id}`, async (route): Promise<void> => {
@@ -587,7 +589,7 @@ test("Tank targets allow a third tank and roster errors remain visible", async (
     await route.continue();
   });
   await page
-    .getByRole("button", { name: "Bench Target Gamma", exact: true })
+    .getByRole("button", { name: `Bench ${names[2]}`, exact: true })
     .click();
   const alert = page.locator("#event-roster").getByRole("alert");
   await expect(alert).toHaveText("Synthetic roster conflict");
@@ -1690,7 +1692,7 @@ test("Planning, region times, approval, withdrawal and cancellation screens", as
     "A role limit cannot exceed total capacity.",
   );
   await page.getByLabel("Tanks", { exact: true }).fill("0");
-  await page.getByLabel("Healers", { exact: true }).fill("0");
+  await page.getByLabel("Healer target", { exact: true }).fill("0");
   await page.getByLabel("Damage", { exact: true }).fill("1");
   await page.getByRole("button", { name: "Create event", exact: true }).click();
   await expect(page).toHaveURL(/\/raids\/[a-z0-9]{20,40}$/);
@@ -1805,7 +1807,7 @@ test("All seven event variants create, display and accept the right kind of sign
       await expect(page.getByLabel("Tank target", { exact: true })).toHaveValue(
         String(definition.roleCaps.tank),
       );
-      await expect(page.getByLabel("Healers", { exact: true })).toHaveValue(
+      await expect(page.getByLabel("Healer target", { exact: true })).toHaveValue(
         String(definition.roleCaps.healer),
       );
       await expect(page.getByLabel("Damage", { exact: true })).toHaveValue(
@@ -1813,7 +1815,7 @@ test("All seven event variants create, display and accept the right kind of sign
       );
     } else {
       await expect(page.getByLabel("Tank target", { exact: true })).toHaveCount(0);
-      await expect(page.getByLabel("Healers", { exact: true })).toHaveCount(0);
+      await expect(page.getByLabel("Healer target", { exact: true })).toHaveCount(0);
       await expect(page.getByLabel("Damage", { exact: true })).toHaveCount(0);
     }
     await expect(page.getByLabel("Loot catalog", { exact: true })).toHaveCount(
@@ -2153,7 +2155,7 @@ test("TBC realm-aware characters, raid presets and private channel selection wor
     .selectOption("Karazhan");
   await expect(page.getByLabel("Capacity", { exact: true })).toHaveValue("10");
   await expect(page.getByLabel("Tanks", { exact: true })).toHaveValue("2");
-  await expect(page.getByLabel("Healers", { exact: true })).toHaveValue("2");
+  await expect(page.getByLabel("Healer target", { exact: true })).toHaveValue("2");
   await expect(page.getByLabel("Damage", { exact: true })).toHaveValue("6");
   await page
     .getByLabel("Title", { exact: true })
@@ -3211,7 +3213,7 @@ test("Create, join, reserve, bench and lock a Forever raid on desktop and mobile
   await page.getByLabel(/Starts \(Central/).fill("2035-11-05T19:00");
   await page.getByLabel("Capacity", { exact: true }).fill("1");
   await page.getByLabel("Tanks", { exact: true }).fill("0");
-  await page.getByLabel("Healers", { exact: true }).fill("0");
+  await page.getByLabel("Healer target", { exact: true }).fill("0");
   await page.getByLabel("Damage", { exact: true }).fill("1");
   await page.getByLabel("Synthetic hard reserve", { exact: true }).check();
   await page.getByRole("button", { name: "Create event", exact: true }).click();

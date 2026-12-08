@@ -122,48 +122,52 @@ test("Open raid signups are visible before empty party slots without being auto-
   assert.equal(event.signups[0].status, "registered");
 });
 
-test("An organizer sees an advisory warning when selected tanks exceed their target", (): void => {
-  for (const [selected, warning] of [
-    [2, false],
-    [3, true],
-  ] as const) {
-    const event = rosterFixture();
-    event.signups = Array.from({ length: selected }, (_, index) => ({
-      ...event.signups[0],
-      id: `tank-${index}`,
-      status: "accepted",
-      partyIndex: 0,
-      slotIndex: index,
-    }));
-    const markup = renderToStaticMarkup(
-      <EventRoster
-        event={event}
-        roster={summarizeEventRoster(
-          event.signups,
-          event.capacity,
-          event.roleCaps,
-          true,
-        )}
-        open
-        busy={false}
-        onAdmit={(): void => {}}
-        onSaveLayout={async (): Promise<boolean> => true}
-      />,
-    );
-    const $ = load(markup);
-    assert.equal(
-      $('.raid-notice.warning[role="status"]').length,
-      warning ? 1 : 0,
-    );
-    if (warning) {
-      assert.match(
-        $(".raid-notice.warning").text(),
-        /3 tanks selected · target 2/,
+test("An organizer sees an advisory warning when selected tanks or healers exceed their target", (): void => {
+  for (const role of ["tank", "healer"] as const) {
+    for (const [selected, warning] of [
+      [2, false],
+      [3, true],
+    ] as const) {
+      const event = rosterFixture();
+      event.roleCaps[role] = 2;
+      event.signups = Array.from({ length: selected }, (_, index) => ({
+        ...event.signups[0],
+        id: `${role}-${index}`,
+        role,
+        status: "accepted",
+        partyIndex: 0,
+        slotIndex: index,
+      }));
+      const markup = renderToStaticMarkup(
+        <EventRoster
+          event={event}
+          roster={summarizeEventRoster(
+            event.signups,
+            event.capacity,
+            event.roleCaps,
+            true,
+          )}
+          open
+          busy={false}
+          onAdmit={(): void => {}}
+          onSaveLayout={async (): Promise<boolean> => true}
+        />,
       );
-      assert.match(
-        $(".raid-notice.warning").text(),
-        /Additional tanks are allowed/,
+      const $ = load(markup);
+      assert.equal(
+        $('.raid-notice.warning[role="status"]').length,
+        warning ? 1 : 0,
       );
+      if (warning) {
+        assert.match(
+          $(".raid-notice.warning").text(),
+          new RegExp(`3 ${role}s selected · target 2`),
+        );
+        assert.match(
+          $(".raid-notice.warning").text(),
+          new RegExp(`Additional ${role}s are allowed`),
+        );
+      }
     }
   }
 });

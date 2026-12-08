@@ -2274,12 +2274,12 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
       const payload = z.object({ schema: z.literal("forever-raid-loot.v3"), roster: z.array(z.object({ signupId: z.string(), preferredBuild: z.unknown().optional(), lootSpec: z.unknown().optional() })) }).parse(exported.payload);
       assert.deepEqual(payload.roster.find(row => row.signupId === flexible.id)!.lootSpec, preferred);
     });
-    await context.test("Locked replacements may use an offered off-spec without rewriting the original snapshot", async () => {
+    await context.test("Locked replacements may exceed the healer target using an offered off-spec without rewriting the snapshot", async () => {
       const preferred = { specialization: "Enhancement" as const, role: "damage" as const };
       const healer = { specialization: "Restoration" as const, role: "healer" as const };
       const character = await service.addCharacter(members[2], { game: "forever", realm: "", name: "Zzheal Replacement", className: "Shaman", specialization: "Enhancement", region: "EU", faction: "Alliance", ruleset: "PvP" });
       const originalCharacter = (await service.characters(members[1])).find(row => row.className === "Warrior" && row.game === "forever")!;
-      const eventId = await createEvent({ admission: "open" });
+      const eventId = await createEvent({ admission: "open", roleCaps: { tank: 1, healer: 0, damage: 4 } });
       await service.signup(members[1], eventId, { acknowledge: true, characterId: originalCharacter.id, specialization: originalCharacter.specialization, role: "damage" });
       await service.signup(members[2], eventId, { acknowledge: true, characterId: character.id, specialization: preferred.specialization, role: preferred.role, buildOptions: { preferred, alternatives: [healer] } });
       let event = await service.get(members[0], eventId);
@@ -2298,6 +2298,7 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
       await amendRoster(members[0], eventId, { requestKey: randomUUID(), version: event.version, removedSignupId: original.id, replacementSignupId: replacement.id, replacementBuild: healer, manualVerified: true, reason: "Replacement confirmed healing in voice" }, database);
       event = await service.get(members[0], eventId);
       assert.equal(event.signups.find(row => row.id === replacement.id)!.role, "healer");
+      assert(event.signups.filter(row => row.status === "accepted" && row.role === "healer").length > event.roleCaps.healer);
       assert.equal(event.signups.find(row => row.id === replacement.id)!.character.specialization, "Restoration");
       const snapshot = await database.foreverRaidLootSnapshot.findUniqueOrThrow({ where: { eventId } });
       assert.equal(snapshot.checksum, before.checksum);

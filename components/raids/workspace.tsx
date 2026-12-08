@@ -1344,7 +1344,7 @@ export function CreateRaid({
                         ? "Damage"
                         : role === "tank"
                           ? "Tank target"
-                          : "Healers"}
+                          : "Healer target"}
                       <input
                         type="number"
                         name={role}

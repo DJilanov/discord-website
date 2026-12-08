@@ -21,7 +21,7 @@ Organizers can filter waiting/benched players by any offered role. **Select role
 or **Role / loot** opens the assignment editor; suggestions can preselect a suitable
 off-spec. Discord's Manage roster panel also allows an offered build to be selected.
 The server changes spec, role, position and loot agreement atomically under the
-existing event lock and revision check. Capacity, healer/DPS limits, tank advisories
+existing event lock and revision check. Capacity, the DPS limit, tank/healer advisories
 and class/role-reserved positions apply to the assigned build. Only that build
 contributes to party buffs and role totals. Suggestions show each person once.
 Reserve groups retain build choices; substitutes still do not count as active seats.

@@ -890,7 +890,7 @@ export async function amendRoster(
             "The replacement must have a compatible character and acknowledge the current rules.",
           );
         if (
-          chosenRole !== "tank" && event.signups.filter(
+          chosenRole === "damage" && event.signups.filter(
             (row) => row.status === "accepted" && row.id !== removed.id && row.role === chosenRole,
           ).length >= (caps[chosenRole!] ?? event.capacity)
         )

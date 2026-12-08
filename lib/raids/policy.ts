@@ -117,9 +117,10 @@ export function seatAvailable(
   );
   return (
     accepted.length < capacity &&
-    // Tanks use a planning target; extra tanks still consume ordinary raid seats.
+    // Tank and healer targets are advisory; extra selections still consume raid seats.
     (role === "participant" ||
       role === "tank" ||
+      role === "healer" ||
       accepted.filter((signup) => signup.role === role).length < caps[role])
   );
 }

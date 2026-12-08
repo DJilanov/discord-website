@@ -1760,14 +1760,14 @@ export function raidService(
             accepted.length > settings.capacity ||
             roles.some(
               (role) =>
-                role !== "tank" &&
+                role === "damage" &&
                 accepted.filter((row) => row.role === role).length >
                   settings.roleCaps[role],
             )
           )
             throw new HttpError(
               409,
-              "Capacity and healer/DPS limits cannot be lower than the confirmed roster. Move players to the bench first.",
+              "Capacity and the DPS limit cannot be lower than the confirmed roster. Move players to the bench first.",
             );
           for (const signup of signups) {
             const character = storedCharacterSchema.parse(signup.character);
