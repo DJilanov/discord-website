@@ -67,6 +67,7 @@ model ForeverRaidNativeWork {
 }
 
 model ForeverCharacter {
+  buildOptions Json?
   id             String        @id @default(cuid())
   memberId       String
   member         ForeverMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
@@ -229,6 +230,8 @@ model ForeverRaidDiscordMirror {
 }
 
 model ForeverRaidSignup {
+  buildOptions Json?
+  lootOverride Json?
   rosterDirectMessages Boolean @default(true)
   id             String           @id @default(cuid())
   eventId        String

@@ -1124,3 +1124,24 @@ test("Withdrawal remains available after signup deadline while the event is open
     ),
   );
 });
+
+test("native off-spec editor stays within Discord's component limits and distinguishes Feral roles", (): void => {
+  const druid: CharacterView = { ...character, className: "Druid", specialization: "Feral" };
+  const message = renderNativePanel(event, [druid], { id: randomUUID(), revision: 1, completed: false, state: nativeStateSchema.parse({ mode: "builds", characterId: druid.id, className: "Druid", specialization: "Feral", role: "damage", alternatives: [{ specialization: "Feral", role: "tank" }] }) }, "https://example.test");
+  assert.equal(message.components.length, 2);
+  const select = message.components[0].components[0] as NativeSelect;
+  assert.equal(select.min_values, 0);
+  assert.equal(select.max_values, 8);
+  assert(!select.options.some((option) => option.value === "Feral:damage"));
+  assert.equal(select.options.find((option) => option.value === "Feral:tank")?.default, true);
+  assert.match(message.embeds[0].description, /gear and consumables/);
+});
+
+test("native leader can choose an offered off-spec without exceeding five rows", (): void => {
+  const player: SignupView = { ...signup(1, "bench"), character: { ...character, className: "Shaman", specialization: "Enhancement" }, buildOptions: { preferred: { specialization: "Enhancement", role: "damage" }, alternatives: [{ specialization: "Restoration", role: "healer" }] } };
+  const message = renderNativePanel({ ...event, isOrganizer: true, signups: [player] }, [], { id: randomUUID(), revision: 1, completed: false, state: nativeStateSchema.parse({ mode: "manage", filter: "bench", signupId: player.id, assignmentBuild: player.buildOptions!.alternatives[0] }) }, "https://example.test");
+  assert.equal(message.components.length, 5);
+  const choice = message.components.flatMap<NativeButton | NativeSelect>((row) => row.components).find((component): component is NativeSelect => component.type === 3 && component.custom_id.endsWith(":candidate_build"));
+  assert(choice);
+  assert.equal(choice.options.find((option) => option.value === "Restoration:healer")?.default, true);
+});

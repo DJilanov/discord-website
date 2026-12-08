@@ -41,6 +41,10 @@ import { CharacterPortrait, RoleIcon } from "./character-picker";
 import { SignupCharacterEditor } from "./signup-character-editor";
 import { ManualAttendanceButton } from "./manual-attendance-button";
 import { RemoveRosterButton } from "./remove-roster-button";
+import { BuildAssignmentButton } from "./build-assignment-button";
+import { SignupBuildSummary } from "./signup-build-summary";
+import { offeredBuilds } from "@/lib/raids/signup-builds";
+import type { RaidRole } from "@/lib/raids/contracts";
 import { ReserveGroups } from "./reserve-groups";
 
 import { SlotRequirementControl } from "./slot-requirement-control";
@@ -55,6 +59,8 @@ interface EventRosterProps {
   roster: EventRosterSummary;
   open: boolean;
   busy: boolean;
+  availableRole?: RaidRole | "all";
+  onAvailableRoleChange?: (role: RaidRole | "all") => void;
   onAdmit: (
     signupId: string,
     status: "accepted" | "bench",
@@ -136,6 +142,7 @@ function rosterIdentity(
           <RoleIcon role={signup.role} />
           {signup.role === "participant" ? "Participant" : signup.role === "damage" ? "DPS" : signup.role}
         </span>
+        <SignupBuildSummary signup={signup} />
         {signup.needsAcknowledgement && (
           <small className="raid-policy-pending">
             {signup.imported
@@ -240,6 +247,7 @@ function SortableRosterEntry({
       {editable && (
         <div className="raid-party-player-controls">
           {canAdmit && <EditSignupButton signup={signup} busy={busy} onEdit={onEditSignup} />}
+          {canAdmit && <BuildAssignmentButton event={event} signup={signup} disabled={busy} />}
           <label>
             <span className="sr-only">Move {signup.character.name}</span>
             <select
@@ -468,15 +476,18 @@ function PartyColumn({
 }
 
 function CandidateSuggestion({
+  event,
   suggestion,
   busy,
   onAccept,
 }: {
+  event: EventView;
   suggestion: RosterSuggestion;
   busy: boolean;
   onAccept: (signupId: string, partyIndex: number) => void;
 }): React.JSX.Element {
   const signupId = suggestion.signupId;
+  const candidate = event.signups.find((signup) => signup.id === signupId);
   return (
     <li>
       <CharacterPortrait
@@ -494,17 +505,29 @@ function CandidateSuggestion({
         </span>
         <small>{suggestion.reasons.join(" · ")}</small>
       </div>
-      {signupId && (
-        <button
-          type="button"
-          className="button secondary"
-          disabled={busy}
-          onClick={() => onAccept(signupId, suggestion.partyIndex)}
-        >
-          <Check size={15} />
-          Add
-        </button>
-      )}
+      {signupId &&
+        (candidate && offeredBuilds(candidate).length > 1 ? (
+          <BuildAssignmentButton
+            event={event}
+            signup={candidate}
+            disabled={busy}
+            suggested={{
+              specialization: suggestion.specialization,
+              role: suggestion.role,
+            }}
+            partyIndex={suggestion.partyIndex}
+          />
+        ) : (
+          <button
+            type="button"
+            className="button secondary"
+            disabled={busy}
+            onClick={() => onAccept(signupId, suggestion.partyIndex)}
+          >
+            <Check size={15} />
+            Add
+          </button>
+        ))}
     </li>
   );
 }
@@ -534,20 +557,38 @@ function WaitingEntry({
     >
       {rosterIdentity(signup, event)}
       <div className="raid-roster-actions">
-        {event.isOrganizer && open && <EditSignupButton signup={signup} busy={busy} onEdit={onEditSignup} />}
-        {event.isOrganizer && open && <RemoveRosterButton event={event} signup={signup} disabled={busy} />}
-        {event.isOrganizer && open && ["registered", "pending"].includes(signup.status) && (
-          <button type="button" className="raid-edit-signup" disabled={busy}
-            aria-label={`Bench ${signup.character.name}`} onClick={() => onAdmit(signup.id, "bench")}>
-            <UserMinus size={14} aria-hidden="true" /> Bench
-          </button>
+        {event.isOrganizer && open && (
+          <EditSignupButton signup={signup} busy={busy} onEdit={onEditSignup} />
         )}
+        {event.isOrganizer && open && (
+          <RemoveRosterButton event={event} signup={signup} disabled={busy} />
+        )}
+        {event.isOrganizer &&
+          open &&
+          ["registered", "pending"].includes(signup.status) && (
+            <button
+              type="button"
+              className="raid-edit-signup"
+              disabled={busy}
+              aria-label={`Bench ${signup.character.name}`}
+              onClick={() => onAdmit(signup.id, "bench")}
+            >
+              <UserMinus size={14} aria-hidden="true" /> Bench
+            </button>
+          )}
         <span className={`raid-badge ${signup.status}`}>
           {signupStatusLabel(signup.status)}
         </span>
         {event.isOrganizer &&
           open &&
-          participatingStatuses.some((status) => status === signup.status) && (
+          participatingStatuses.some((status) => status === signup.status) &&
+          (offeredBuilds(signup).length > 1 ? (
+            <BuildAssignmentButton
+              event={event}
+              signup={signup}
+              disabled={busy}
+            />
+          ) : (
             <button
               className="icon-button"
               type="button"
@@ -569,7 +610,7 @@ function WaitingEntry({
                 <Check size={16} />
               )}
             </button>
-          )}
+          ))}
       </div>
     </li>
   );
@@ -684,6 +725,8 @@ export function EventRoster({
   busy,
   onAdmit,
   onSaveLayout,
+  availableRole = "all",
+  onAvailableRoleChange,
 }: EventRosterProps): React.JSX.Element {
   const combat = eventTypeDefinitions[event.eventType].combatRoles;
   const templates = useMemo(
@@ -721,8 +764,9 @@ export function EventRoster({
         parties,
         event.roleCaps,
         event.signups,
+        event.slotRequirements,
       ),
-    [event.game, event.roleCaps, event.signups, parties],
+    [event.game, event.roleCaps, event.signups, event.slotRequirements, parties],
   );
   const arrangeAllowed = event.isOrganizer && event.status === "open";
   const selectedTanks = roster.confirmed.filter(
@@ -814,7 +858,8 @@ export function EventRoster({
     },
   ];
 
-  const waitingLists = waitingSections.map(
+  const filteredWaiting = waitingSections.map((section) => ({ ...section, signups: availableRole === "all" ? section.signups : section.signups.filter((signup) => offeredBuilds(signup).some((build) => build.role === availableRole)) }));
+  const waitingLists = filteredWaiting.map(
     (section) =>
       section.signups.length > 0 && (
         <section
@@ -853,6 +898,8 @@ export function EventRoster({
           limit.
         </p>
       )}
+      {event.isOrganizer && <label className="raid-build-filter">Available role<select aria-label="Available role" value={availableRole} onChange={(input) => onAvailableRoleChange?.(input.currentTarget.value as RaidRole | "all")}><option value="all">All available players</option><option value="tank">Can tank · MS or OS</option><option value="healer">Can heal · MS or OS</option><option value="damage">Can DPS · MS or OS</option></select></label>}
+      {availableRole !== "all" && !filteredWaiting.some((section) => section.signups.length) && <p className="fine-print" role="status">No waiting players offer this role.</p>}
       {event.admission === "open" && waitingLists[0]}
       {editor}
       <div className="raid-confirmed-heading">
@@ -1010,6 +1057,7 @@ export function EventRoster({
                 {analysis.availableCandidates.map((suggestion) => (
                   <CandidateSuggestion
                     key={suggestion.signupId}
+                    event={event}
                     suggestion={suggestion}
                     busy={busy || saving}
                     onAccept={(signupId, partyIndex) =>
@@ -1026,6 +1074,7 @@ export function EventRoster({
               {analysis.recruitment.map((suggestion) => (
                 <CandidateSuggestion
                   key={`${suggestion.className}-${suggestion.specialization}-${suggestion.role}`}
+                  event={event}
                   suggestion={suggestion}
                   busy={busy || saving}
                   onAccept={() => undefined}

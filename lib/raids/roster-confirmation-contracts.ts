@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { combatBuildSchema } from "./signup-builds";
 import { storedCharacterSchema, signupRoles } from "./contracts";
 
 const safeUrl = z
@@ -55,11 +56,16 @@ export const amendmentSchema = z
     version: z.number().int().positive(),
     removedSignupId: z.string().min(1).max(100),
     replacementSignupId: z.string().min(1).max(100).optional(),
+    replacementBuild: combatBuildSchema.optional(),
+    clearReplacementReserves: z.boolean().optional(),
     manualVerified: z.boolean().default(false),
     reason: z.string().trim().min(3).max(500),
   })
   .strict();
 export const offerSchema = z.object({
+  preferredBuild: combatBuildSchema.optional(),
+  lootSpec: combatBuildSchema.optional(),
+  lootException: z.string().max(500).optional(),
   title: z.string(),
   game: z.string(),
   raidName: z.string(),

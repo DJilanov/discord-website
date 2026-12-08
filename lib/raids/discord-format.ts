@@ -1,3 +1,4 @@
+import { buildLabel } from "./signup-builds";
 import { z } from "zod";
 import manifest from "@/content/raid-discord-emojis.json";
 import { classArtwork } from "./presentation";
@@ -76,7 +77,7 @@ export function discordText(value: string, limit = 100): string {
     .replace(/[\\*_`~|>\[\]]/g, "\\$&");
 }
 export function signupLine(signup: SignupView): string {
-  return `${emojiText(signup.character.className, signup.character.specialization)}**${discordText(signup.character.name, 40)}** · ${signup.character.specialization ?? signup.character.className} · ${signup.role}`;
+  return `${emojiText(signup.character.className, signup.character.specialization)}**${discordText(signup.character.name, 40)}** · ${signup.character.specialization ?? signup.character.className} · ${signup.role}${signup.buildOptions?.alternatives.length ? ` · OS: ${discordText(signup.buildOptions.alternatives.map(buildLabel).join(" / "), 130)}` : ""}${signup.lootOverride ? ` · MS loot: ${discordText(buildLabel(signup.lootOverride), 60)} (agreed)` : ""}`;
 }
 export function damageKind(
   signup: SignupView,

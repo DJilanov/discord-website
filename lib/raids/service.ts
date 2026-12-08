@@ -1,5 +1,6 @@
 import { assertRosterRepliesBeforeLock } from "./roster-confirmations";
 import { reserveGroupsSchema } from "./reserve-groups";
+import { assignedBuild, buildKey, buildOptionsSchema, buildMetadata, lootBuild, lootOverrideSchema, lootRole, offeredBuilds, optionsMatchClass } from "./signup-builds";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -413,6 +414,8 @@ function view(event: StoredEvent, member: MemberIdentity): EventView {
       .filter((signup) => signup.status !== "withdrawn")
       .map((signup) => ({
         id: signup.id,
+        buildOptions: signup.buildOptions === null ? null : buildOptionsSchema.parse(signup.buildOptions),
+        lootOverride: signup.lootOverride === null ? null : lootOverrideSchema.parse(signup.lootOverride),
         character: storedCharacterSchema.parse(signup.character),
         role: z.enum(signupRoles).parse(signup.role),
         status: signup.status,
@@ -484,6 +487,7 @@ export function raidService(
       });
       return records.map((record) => ({
         id: record.id,
+        buildOptions: record.buildOptions === null ? null : buildOptionsSchema.parse(record.buildOptions),
         ...storedCharacterSchema.parse({
           name: record.name,
           game: record.game,
@@ -540,7 +544,7 @@ export function raidService(
         });
         await client.foreverCharacter.update({
           where: { id: character.id },
-          data: { specialization: input.specialization },
+          data: { specialization: input.specialization, buildOptions: Prisma.DbNull },
         });
       });
     },
@@ -1257,7 +1261,7 @@ export function raidService(
           );
         if (combatRoles && !input.specialization)
           throw new HttpError(400, "Choose a specialization for this event.");
-        const snapshot = storedCharacterSchema.parse({
+        let snapshot = storedCharacterSchema.parse({
           name: character.name,
           game: character.game,
           realm: character.realm,
@@ -1278,9 +1282,33 @@ export function raidService(
         const oldCharacter = old
           ? storedCharacterSchema.parse(old.character)
           : null;
-        const sameBuild =
-          oldCharacter?.className === snapshot.className &&
-          oldCharacter?.specialization === snapshot.specialization;
+        const priorOptions = old?.characterId === character.id && oldCharacter?.className === snapshot.className && old.buildOptions !== null ? buildOptionsSchema.parse(old.buildOptions) : null;
+        const buildOptions = input.buildOptions ?? (priorOptions && input.specialization && input.role !== "participant" ? { preferred: { specialization: input.specialization, role: input.role }, alternatives: [priorOptions.preferred, ...priorOptions.alternatives].filter((build) => build.specialization !== input.specialization || build.role !== input.role) } : null);
+        if (buildOptions && (!optionsMatchClass(buildOptions, snapshot.className) || buildOptions.preferred.specialization !== input.specialization || buildOptions.preferred.role !== input.role))
+          throw new HttpError(400, "Your main spec and off-specs must match this character and preferred role.");
+        if (!combatRoles && buildOptions) throw new HttpError(400, "This event does not use combat builds.");
+        const inheritedOverride = old?.characterId === character.id && oldCharacter?.className === snapshot.className ? old.lootOverride : null;
+        if (inheritedOverride !== null) {
+          const agreed = lootOverrideSchema.parse(inheritedOverride);
+          const choices = buildOptions ? [buildOptions.preferred, ...buildOptions.alternatives] : [{ specialization: input.specialization, role: input.role }];
+          if (!choices.some((choice) => choice.specialization === agreed.specialization && choice.role === agreed.role))
+            throw new HttpError(409, "Keep the agreed MS loot spec in your choices, or ask the leader to change the loot agreement first.");
+        }
+        // Editing offered alternatives does not undo a leader's existing off-spec assignment.
+        const keepsAssignment = old?.status === "accepted" && old.characterId === character.id &&
+          oldCharacter?.className === snapshot.className && priorOptions && buildOptions &&
+          buildKey(priorOptions.preferred) === buildKey(buildOptions.preferred) &&
+          [buildOptions.preferred, ...buildOptions.alternatives].some((build) =>
+            build.specialization === oldCharacter.specialization && build.role === old.role,
+          );
+        const assignedRole = keepsAssignment ? z.enum(signupRoles).parse(old.role) : input.role;
+        if (keepsAssignment) snapshot = { ...snapshot, specialization: oldCharacter.specialization };
+        const sameBuild = oldCharacter?.className === snapshot.className && oldCharacter?.specialization === snapshot.specialization;
+        const sameLoot = Boolean(old && oldCharacter && oldCharacter.className === snapshot.className && jsonChecksum(lootBuild({ ...old, character: oldCharacter })) === jsonChecksum(lootBuild({ character: snapshot, role: assignedRole, lootOverride: inheritedOverride })));
+        if (old?.reserves.length && sameBuild && old.role !== assignedRole && !sameLoot && !input.clearReserves)
+          throw new HttpError(409, "Reduce your existing reserves or confirm clearing them for the new MS loot spec on the event website.");
+        const sameOptions = jsonChecksum(old?.buildOptions ?? null) === jsonChecksum(buildOptions);
+        const samePreferences = !input.saveBuildPreferences || jsonChecksum(character.buildOptions) === jsonChecksum(buildOptions);
         const policyChecksum = eventPolicyChecksum(event);
         const sameSignup =
           old !== undefined &&
@@ -1289,8 +1317,8 @@ export function raidService(
             : old.status === input.attendance) &&
           old?.characterId === character.id &&
           sameBuild &&
-          old.role === input.role;
-        if (sameSignup && old.policyChecksum === policyChecksum) return;
+          old.role === assignedRole;
+        if (sameSignup && sameOptions && samePreferences && old.policyChecksum === policyChecksum) return;
         const rosterPublished = Boolean(
           await client.foreverRaidRosterPublication.findFirst({
             where: { eventId: id }, select: { id: true },
@@ -1301,9 +1329,9 @@ export function raidService(
             409,
             "Your roster place is published. Use attendance confirmation to confirm or decline, or contact the leader to change your character or role.",
           );
-        const available = Boolean(findRosterSeat(event.capacity,event.signups,slotRequirementsSchema.parse(event.slotRequirements),{className:snapshot.className,role:input.role},old?.id)) && seatAvailable(
+        const available = Boolean(findRosterSeat(event.capacity,event.signups,slotRequirementsSchema.parse(event.slotRequirements),{className:snapshot.className,role:assignedRole},old?.id)) && seatAvailable(
           event.signups,
-          input.role,
+          assignedRole,
           event.capacity,
           capsSchema.parse(event.roleCaps),
           old?.id,
@@ -1323,12 +1351,12 @@ export function raidService(
           policyChecksum,
           acknowledgedAt: await clock(client),
         };
-        // Character/spec changes require a new loot selection; role-only changes do not.
+        // Soft reserves belong to this character and the agreed MS loot build.
         const reserves =
           input.attendance === "joining" &&
           old?.characterId === character.id &&
           participatingStatuses.some((status) => status === old.status) &&
-          sameBuild
+          sameLoot
             ? old.reserves
             : [];
         const limit = reserveQuota(
@@ -1339,7 +1367,7 @@ export function raidService(
                 ? null
                 : reserveLimitsSchema.parse(event.reserveLimits),
           },
-          input.role,
+          lootRole({ character: snapshot, role: assignedRole, lootOverride: inheritedOverride }),
         );
         if (reserves.length > limit)
           throw new HttpError(
@@ -1356,10 +1384,13 @@ export function raidService(
                   event.capacity,
                   event.signups,
                   old?.id,
-                  undefined, slotRequirementsSchema.parse(event.slotRequirements), {className:snapshot.className,role:input.role},
+                  undefined, slotRequirementsSchema.parse(event.slotRequirements), {className:snapshot.className,role:assignedRole},
                 )
             : { partyIndex: null, slotIndex: null };
-        if (status === "accepted") assertReservedSeat(slotRequirementsSchema.parse(event.slotRequirements), position, {className:snapshot.className,role:input.role});
+        if (status === "accepted") assertReservedSeat(slotRequirementsSchema.parse(event.slotRequirements), position, {className:snapshot.className,role:assignedRole});
+        if (input.saveBuildPreferences && !samePreferences)
+          await client.foreverCharacter.update({ where: { id: character.id }, data: { buildOptions: buildOptions ?? Prisma.DbNull } });
+        const choiceData = { buildOptions: buildOptions ?? Prisma.DbNull, lootOverride: inheritedOverride ?? Prisma.DbNull };
         await client.foreverRaidSignup.upsert({
           where: { eventId_memberId: { eventId: id, memberId: member.id } },
           create: {
@@ -1367,29 +1398,32 @@ export function raidService(
             memberId: member.id,
             characterId: character.id,
             character: snapshot,
-            role: input.role,
+            role: assignedRole,
             status,
             ...position,
             reserves,
+            ...choiceData,
             ...acknowledgement,
           },
           update: {
             characterId: character.id,
             character: snapshot,
-            role: input.role,
+            role: assignedRole,
             status,
             ...position,
             reserves,
+            ...choiceData,
             ...acknowledgement,
           },
         });
         await audit(client, id, member.id, "signup", {
-          role: input.role,
+          role: assignedRole,
           status,
           previousStatus: old?.status ?? null,
           character: snapshot.name,
           className: snapshot.className,
           specialization: snapshot.specialization,
+          buildOptions,
         });
       });
     },
@@ -1481,6 +1515,12 @@ export function raidService(
             400,
             "Soft reserves are disabled for this event.",
           );
+        const character = storedCharacterSchema.parse(signup.character);
+        if (!character.specialization)
+          throw new HttpError(
+            409,
+            "Choose a specialization in your signup before selecting reserves.",
+          );
         const limit = reserveQuota(
           {
             reserveLimit: event.reserveLimit,
@@ -1489,7 +1529,7 @@ export function raidService(
                 ? null
                 : reserveLimitsSchema.parse(event.reserveLimits),
           },
-          z.enum(signupRoles).parse(signup.role),
+          lootRole({ ...signup, character: storedCharacterSchema.parse(signup.character) }),
         );
         if (
           itemIds.length > limit ||
@@ -1498,12 +1538,6 @@ export function raidService(
           throw new HttpError(
             400,
             "Reserve quota or duplicate-item rule exceeded.",
-          );
-        const character = storedCharacterSchema.parse(signup.character);
-        if (!character.specialization)
-          throw new HttpError(
-            409,
-            "Choose a specialization in your signup before selecting reserves.",
           );
         const items = catalogItems(event.catalog.bundle);
         for (const itemId of itemIds) {
@@ -1671,7 +1705,7 @@ export function raidService(
           // Signup snapshots are event-local; an organizer cannot rewrite another member's profile.
           await client.foreverRaidSignup.update({
             where: { id: signup.id },
-            data: { character, reserves: [] },
+            data: { character, reserves: [], buildOptions: Prisma.DbNull, lootOverride: Prisma.DbNull },
           });
           await audit(client, id, member.id, "signup_character_updated", {
             signupId: signup.id,
@@ -1751,8 +1785,7 @@ export function raidService(
                 409,
                 "Existing signup roles do not match this event type. Those players must withdraw before changing the type.",
               );
-            const role = z.enum(signupRoles).parse(signup.role);
-            if (signup.reserves.length > reserveQuota(settings, role))
+            if (signup.reserves.length > reserveQuota(settings, lootRole({ ...signup, character: storedCharacterSchema.parse(signup.character) })))
               throw new HttpError(
                 409,
                 "An existing signup exceeds the new SR allowance. Ask the player to reduce their reserves first.",
@@ -1921,42 +1954,44 @@ export function raidService(
               409,
               "This player must choose Joining before being added to the roster or bench.",
             );
-          if (signup.status === input.status) return;
-          const role = z.enum(signupRoles).parse(signup.role);
-          if (
-            input.status === "accepted" &&
-            !seatAvailable(
-              event.signups,
-              role,
-              event.capacity,
-              capsSchema.parse(event.roleCaps),
-              signup.id,
-            )
-          )
+          if (input.status === "bench" && (input.build || input.lootOverride !== undefined))
+            throw new HttpError(400, "Choose an assigned build when adding the player to the active roster.");
+          const character = storedCharacterSchema.parse(signup.character);
+          const current = assignedBuild({ ...signup, character });
+          const build = input.build ?? current;
+          const offers = offeredBuilds({ ...signup, character });
+          if (input.build && !offers.some((offered) => buildKey(offered) === buildKey(input.build!)))
+            throw new HttpError(409, "This player has not offered that spec and role. Ask them to update their signup.");
+          const override = input.lootOverride === undefined ? signup.lootOverride : input.lootOverride;
+          if (override != null) {
+            const parsed = lootOverrideSchema.parse(override);
+            if (!offers.some((offered) => buildKey(offered) === buildKey(parsed)))
+              throw new HttpError(400, "The loot exception must use one of this player's offered builds.");
+          }
+          const nextCharacter = build ? { ...character, specialization: build.specialization } : character;
+          const role = build?.role ?? z.enum(signupRoles).parse(signup.role);
+          const next = { character: nextCharacter, role, buildOptions: signup.buildOptions, lootOverride: override };
+          const lootChanged = jsonChecksum(lootBuild({ ...signup, character })) !== jsonChecksum(lootBuild(next));
+          if (lootChanged && signup.reserves.length && !input.clearReserves)
+            throw new HttpError(409, "Changing MS loot spec clears this player's soft reserves. Confirm clearing them before saving.");
+          const termsChanged = jsonChecksum(override) !== jsonChecksum(signup.lootOverride) || (build && (!current || buildKey(build) !== buildKey(current)));
+          if (signup.status === input.status && !termsChanged) return;
+          if (input.status === "accepted" && !seatAvailable(event.signups, role, event.capacity, capsSchema.parse(event.roleCaps), signup.id))
             throw new HttpError(409, "No seat is available for this role.");
+          const requirements = slotRequirementsSchema.parse(event.slotRequirements);
+          const position = input.status === "accepted"
+            ? signup.status === "accepted" && signup.partyIndex !== null && signup.slotIndex !== null && input.partyIndex === undefined
+              ? { partyIndex: signup.partyIndex, slotIndex: signup.slotIndex }
+              : firstAvailablePartyPosition(event.capacity, event.signups, signup.id, input.partyIndex, requirements, { className: character.className, role })
+            : { partyIndex: null, slotIndex: null };
+          if (input.status === "accepted") assertReservedSeat(requirements, position, { className: character.className, role });
           await client.foreverRaidSignup.update({
             where: { id: signup.id },
-            data:
-              input.status === "accepted"
-                ? {
-                    status: input.status,
-                    ...firstAvailablePartyPosition(
-                      event.capacity,
-                      event.signups,
-                      signup.id,
-                      input.partyIndex,
-                      slotRequirementsSchema.parse(event.slotRequirements),{className:storedCharacterSchema.parse(signup.character).className,role:signup.role},
-                    ),
-                  }
-                : {
-                    status: input.status,
-                    partyIndex: null,
-                    slotIndex: null,
-                  },
+            data: { status: input.status, ...position, character: nextCharacter, role, lootOverride: override ?? Prisma.DbNull, reserves: lootChanged ? [] : signup.reserves },
           });
           await audit(client, id, member.id, "admission_changed", {
-            signupId: signup.id,
-            status: input.status,
+            signupId: signup.id, status: input.status,
+            ...(termsChanged ? { assignedBuild: build, lootSpec: lootBuild(next), lootOverride: override, clearedReserves: lootChanged ? signup.reserves : [] } : {}),
           });
           return;
         }
@@ -2052,7 +2087,7 @@ export function raidService(
         const payload = {
           schema:
             event.eventType === "raid"
-              ? `${event.game}-raid-loot.v2`
+              ? `${event.game}-raid-loot.v${event.signups.some((row) => row.status === "accepted" && (row.lootOverride !== null || (row.buildOptions !== null && buildOptionsSchema.parse(row.buildOptions).alternatives.length > 0))) ? 3 : 2}`
               : `${event.game}-event-roster.v2`,
           game: event.game,
           ...(event.game === "tbc" ? { realm: event.realm } : {}),
@@ -2091,6 +2126,7 @@ export function raidService(
               signupId: row.id,
               character: row.character,
               role: row.role,
+              ...buildMetadata({ ...row, character: storedCharacterSchema.parse(row.character) }),
               ...positions.get(row.id),
               reserves: row.reserves,
               policyChecksum: row.policyChecksum,

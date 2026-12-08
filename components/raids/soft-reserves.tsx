@@ -1,5 +1,7 @@
 "use client";
 
+import { lootRole } from "@/lib/raids/signup-builds";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -36,7 +38,7 @@ export function SoftReserves({
 }): React.JSX.Element {
   const router = useRouter();
   const mine = event.signups.find((signup) => signup.isMine);
-  const limit = reserveQuota(event, mine?.role ?? "participant");
+  const limit = reserveQuota(event, lootRole(mine));
   const [items, setItems] = useState<number[]>(mine?.reserves ?? []);
   const [baseline, setBaseline] = useState<number[]>(mine?.reserves ?? []);
   const [search, setSearch] = useState("");

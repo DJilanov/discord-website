@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { combatBuildSchema } from "./signup-builds";
 import { classes, specializationNames } from "./specializations";
 import { signupRoles, rosterStatuses, attendanceChoices } from "./contracts";
 import { HttpError } from "@/lib/security";
 
 const snowflake = z.string().regex(/^\d{17,20}$/);
 export const nativeActionSchema = z.enum([
+  "builds", "build_choices", "builds_back", "candidate_build",
   "notifications",
   "join",
   "tentative",
@@ -112,7 +114,7 @@ export function nativeTarget(value: string): NativeTarget {
 }
 export const nativeStateSchema = z.object({
   mode: z.enum([
-    "signup",
+    "signup", "builds",
     "mine",
     "leave",
     "reserves",
@@ -125,6 +127,9 @@ export const nativeStateSchema = z.object({
   name: z.string().max(100).default(""),
   specialization: z.enum(specializationNames).nullable().default(null),
   role: z.enum(signupRoles).default("damage"),
+  alternatives: z.array(combatBuildSchema).max(8).default([]),
+  assignmentBuild: combatBuildSchema.nullable().default(null),
+  rememberBuilds: z.boolean().default(false),
   attendance: z.enum(attendanceChoices).default("joining"),
   itemIds: z.array(z.number().int().positive()).max(10).default([]),
   query: z.string().max(100).default(""),
@@ -254,9 +259,15 @@ const selectSchema = z.object({
     )
     .min(1)
     .max(25),
-  min_values: z.literal(1),
-  max_values: z.literal(1),
-});
+  min_values: z.number().int().min(0).max(25),
+  max_values: z.number().int().min(1).max(25),
+}).refine((select) =>
+  select.min_values <= select.max_values &&
+  select.max_values <= select.options.length &&
+  select.options.filter((option) => option.default).length <= select.max_values &&
+  (select.custom_id.endsWith(":build_choices") || (select.min_values === 1 && select.max_values === 1)),
+  "Only off-spec choices may use a multi-select within Discord's option limits.",
+);
 export const nativeMessageSchema: z.ZodType<NativeMessage> = z
   .object({
     content: z.string().max(2000),

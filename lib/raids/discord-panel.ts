@@ -1,3 +1,4 @@
+import { buildLabel } from "./signup-builds";
 import { recruitmentNeeds } from "./slot-requirements";
 import type { EventView, SignupView } from "./contracts";
 import { eventTypeDefinitions } from "./event-types";
@@ -73,7 +74,9 @@ function rosterLines(
     const reply = signup.attendanceReply
       ? ` · ${signup.attendanceReply === "confirmed" ? "Confirmed" : signup.attendanceReply === "manual" ? "Confirmed by leader" : signup.attendanceReply === "declined" ? "Declined" : signup.attendanceReply === "revoked" ? "Removed" : signup.attendanceReply === "expired" ? "No reply" : "Waiting"}`
       : "";
-    const line = `${signup.attendanceReply === "confirmed" ? "✓ " : ""}${emojiText(signup.character.className, signup.character.specialization)}**${discordText(signup.character.name, 40)}**${classSpec}${reply}`;
+    const flexibility = signup.buildOptions?.alternatives.length ? ` · OS: ${discordText(signup.buildOptions.alternatives.map(buildLabel).join(" / "), 130)}` : "";
+    const loot = signup.lootOverride ? ` · MS loot: ${discordText(buildLabel(signup.lootOverride), 60)} (agreed)` : "";
+    const line = `${signup.attendanceReply === "confirmed" ? "✓ " : ""}${emojiText(signup.character.className, signup.character.specialization)}**${discordText(signup.character.name, 40)}**${classSpec}${reply}${flexibility}${loot}`;
     // Reserve space for an honest overflow count, including escaped names/emojis.
     if ([...lines, line].join("\n").length + 70 > budget) break;
     lines.push(line);

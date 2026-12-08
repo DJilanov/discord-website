@@ -1,3 +1,4 @@
+import { lootRole, buildKey, buildLabel, offeredBuilds } from "./signup-builds";
 import {
   rosterStatuses,
   participatingStatuses,
@@ -58,6 +59,7 @@ function select(
   action: NativeAction,
   placeholder: string,
   options: NativeOption[],
+  limits = { min: 1, max: 1 },
 ): NativeRow {
   return {
     type: 1,
@@ -67,8 +69,8 @@ function select(
         custom_id: draftControl(draft, action),
         placeholder,
         options,
-        min_values: 1,
-        max_values: 1,
+        min_values: limits.min,
+        max_values: limits.max,
       },
     ],
   };
@@ -136,7 +138,16 @@ export function renderNativePanel(
       notice ||
         "This private view is closed. Reopen the original event post to continue.",
     );
-  if (state.mode === "signup" && !draft.completed) {
+  if (state.mode === "builds" && !draft.completed) {
+    title = "Offer off-specs";
+    const character = characters.find((item) => item.id === state.characterId);
+    if (!character || !state.specialization || state.role === "participant") return nativeError("Choose a combat character first.");
+    const preferred = { specialization: state.specialization, role: state.role };
+    const choices = specializationsByClass[character.className].flatMap((specialization) => (["tank", "healer", "damage"] as const).map((role) => ({ specialization, role }))).filter((build) => buildKey(build) !== buildKey(preferred));
+    description += `Preferred: **${buildLabel(preferred)}**\n\nChoose any off-specs you can raid with. Selecting a build confirms you can bring its gear and consumables. Leave the selection empty for main spec only. These choices are saved when you confirm the signup and remembered for this character.\n\nMS loot follows the assigned raid spec unless the leader records an agreed exception.`;
+    components.push(select(draft, "build_choices", "Off-specs I can bring", choices.map((build) => ({ label: buildLabel(build), value: buildKey(build), default: state.alternatives.some((item) => buildKey(item) === buildKey(build)) })), { min: 0, max: choices.length }));
+    components.push(row([button(draft, "builds_back", "Back to signup", 3), details]));
+  } else if (state.mode === "signup" && !draft.completed) {
     title =
       state.attendance === "joining"
         ? "Join event"
@@ -251,6 +262,7 @@ export function renderNativePanel(
         ),
       );
       description += `${emojiText(selected.className, state.specialization)}**${discordText(selected.name)}** · ${state.specialization ?? "Choose a spec"} ${selected.className}\nRole: **${definition.combatRoles ? state.role : "Participant"}**\n\n`;
+      if (state.alternatives.length) description += `Also plays: ${state.alternatives.map(buildLabel).join(" / ")}\nMS loot follows the assigned raid spec unless an exception is agreed.\n\n`;
       description +=
         state.attendance !== "joining"
           ? `Your response will be listed as **${signupStatusLabel(state.attendance)}**. This releases any confirmed seat and clears soft reserves. You can choose Sign up again while signups remain open.\n`
@@ -286,6 +298,7 @@ export function renderNativePanel(
             3,
             !signupOpen || (definition.combatRoles && !state.specialization),
           ),
+          ...(definition.combatRoles && state.specialization ? [button(draft, "builds", "MS / OS choices")] : []),
           button(draft, "close", "Cancel"),
           details,
         ]),
@@ -311,7 +324,7 @@ export function renderNativePanel(
     );
   } else if (state.mode === "reserves" && !draft.completed) {
     title = "My soft reserves";
-    const limit = reserveQuota(event, mine?.role ?? "participant");
+    const limit = reserveQuota(event, lootRole(mine));
     const eligible = Boolean(
       event.eventType === "raid" &&
       event.catalog &&
@@ -463,6 +476,11 @@ export function renderNativePanel(
           })),
         ),
       );
+      const candidate = event.signups.find((signup) => signup.id === state.signupId);
+      if (candidate && offeredBuilds(candidate).length > 1) {
+        components.push(select(draft, "candidate_build", "Assign this raid build", offeredBuilds(candidate).map((build, index) => ({ label: `${buildLabel(build)} · ${index ? "OS" : "MS"}`, value: buildKey(build), default: state.assignmentBuild !== null && buildKey(state.assignmentBuild) === buildKey(build) }))));
+        description += `\nChoose the offered build for ${discordText(candidate.character.name)}. MS loot follows that assignment; existing agreed exceptions remain. Use Event details for loot exceptions or changes that clear soft reserves.\n`;
+      }
       components.push(
         row([
           button(draft, "accept", "Add to roster", 3, !state.signupId),

@@ -1,3 +1,5 @@
+import { findRosterSeat, type SlotRequirement } from "./slot-requirements";
+import { offeredBuilds } from "./signup-builds";
 import type { RaidGame } from "./games";
 import {
   foreverCompositionRules,
@@ -437,6 +439,7 @@ function scoreCandidate(
   parties: readonly RosterParty[],
   candidate: CompositionCandidate,
   roleDeficits: ReadonlyMap<RaidRole, number>,
+  requirements: readonly SlotRequirement[] = [],
 ): RosterSuggestion | null {
   const missingRoleSeats = roleDeficits.get(candidate.role) ?? 0;
   if (roleDeficits.size && missingRoleSeats === 0) return null;
@@ -446,6 +449,7 @@ function scoreCandidate(
   const roster = parties.flatMap((entry) => entry.signups);
   let best: RosterSuggestion | null = null;
   for (const party of open) {
+    if (!findRosterSeat(parties.reduce((sum, item) => sum + item.capacity, 0), roster, requirements, candidate, undefined, party.index)) continue;
     const before = reportForParty(game, party, roster);
     const afterParty = { ...party, signups: [...party.signups, signup] };
     const after = reportForParty(game, afterParty, [...roster, signup]);
@@ -508,13 +512,14 @@ function recruitmentSuggestions(
   game: RaidGame,
   parties: readonly RosterParty[],
   roleCaps: Record<RaidRole, number>,
+  requirements: readonly SlotRequirement[] = [],
 ): RosterSuggestion[] {
   const deficits = roleDeficits(
     parties.flatMap((party) => party.signups),
     roleCaps,
   );
   const suggestions = candidateProfiles()
-    .map((candidate) => scoreCandidate(game, parties, candidate, deficits))
+    .map((candidate) => scoreCandidate(game, parties, candidate, deficits, requirements))
     .filter((candidate): candidate is RosterSuggestion => candidate !== null)
     .sort(
       (left, right) =>
@@ -557,6 +562,7 @@ function availableCandidateSuggestions(
   parties: readonly RosterParty[],
   roleCaps: Record<RaidRole, number>,
   signups: readonly SignupView[],
+  requirements: readonly SlotRequirement[] = [],
 ): RosterSuggestion[] {
   const deficits = roleDeficits(
     parties.flatMap((party) => party.signups),
@@ -567,25 +573,12 @@ function availableCandidateSuggestions(
       ["registered", "pending", "bench"].includes(signup.status),
     )
     .map((signup): RosterSuggestion | null => {
-      const specialization = signup.character.specialization;
-      if (!specialization || signup.role === "participant") return null;
-      const result = scoreCandidate(
-        game,
-        parties,
-        {
-          className: signup.character.className,
-          specialization,
-          role: signup.role,
-        },
-        deficits,
-      );
-      return result
-        ? {
-            ...result,
-            signupId: signup.id,
-            characterName: signup.character.name,
-          }
-        : null;
+      const results = offeredBuilds(signup).map((build) => {
+        const result = scoreCandidate(game, parties, { className: signup.character.className, ...build }, deficits, requirements);
+        return result ? { ...result, signupId: signup.id, characterName: signup.character.name } : null;
+      }).filter((result): result is RosterSuggestion & { signupId: string; characterName: string } => result !== null);
+      // Stable sorting preserves the preferred build when two choices score equally.
+      return results.sort((left, right) => right.score - left.score)[0] ?? null;
     })
     .filter((candidate): candidate is RosterSuggestion => candidate !== null)
     .sort((left, right) => right.score - left.score)
@@ -597,6 +590,7 @@ export function analyzeRosterComposition(
   parties: readonly RosterParty[],
   roleCaps: Record<RaidRole, number>,
   allSignups: readonly SignupView[],
+  requirements: readonly SlotRequirement[] = [],
 ): RosterCompositionAnalysis {
   const optimizedParties = optimizeRosterParties(game, parties);
   return {
@@ -614,7 +608,8 @@ export function analyzeRosterComposition(
       parties,
       roleCaps,
       allSignups,
+      requirements,
     ),
-    recruitment: recruitmentSuggestions(game, parties, roleCaps),
+    recruitment: recruitmentSuggestions(game, parties, roleCaps, requirements),
   };
 }

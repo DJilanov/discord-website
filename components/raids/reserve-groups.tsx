@@ -7,6 +7,8 @@ import type { EventView } from "@/lib/raids/contracts";
 import type { ReserveGroup } from "@/lib/raids/reserve-groups";
 import { postRaid } from "./client-data";
 import { CharacterPortrait, RoleIcon } from "./character-picker";
+import { BuildAssignmentButton } from "./build-assignment-button";
+import { offeredBuilds } from "@/lib/raids/signup-builds";
 
 interface Props {
   event: EventView;
@@ -142,17 +144,24 @@ export function ReserveGroups({
                         {signup.character.className}
                       </span>
                     </div>
-                    {canEdit && (
-                      <button
-                        type="button"
-                        className="raid-edit-signup"
-                        disabled={busy}
-                        aria-label={`Add ${signup.character.name} to roster`}
-                        onClick={() => onSelect(signup.id)}
-                      >
-                        Add to roster
-                      </button>
-                    )}
+                    {canEdit &&
+                      (offeredBuilds(signup).length > 1 ? (
+                        <BuildAssignmentButton
+                          event={event}
+                          signup={signup}
+                          disabled={busy}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          className="raid-edit-signup"
+                          disabled={busy}
+                          aria-label={`Add ${signup.character.name} to roster`}
+                          onClick={() => onSelect(signup.id)}
+                        >
+                          Add to roster
+                        </button>
+                      ))}
                     {canEdit && (
                       <label>
                         <span className="sr-only">

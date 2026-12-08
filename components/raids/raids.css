@@ -1655,7 +1655,7 @@ label.raid-form {
   padding-top: 8px;
   border-top: 1px solid var(--line);
 }
-.raid-party-player-controls label { flex: 1; min-width: 0; }
+.raid-party-player-controls label { flex: 1 0 110px; min-width: 110px; }
 .raid-reserve-groups { margin-top: 24px; }
 .raid-reserve-groups .raid-confirmed-heading { gap: 16px; flex-wrap: wrap; }
 .raid-reserve-groups .raid-confirmed-heading > div { flex: 1; min-width: min(100%, 220px); }
@@ -3262,3 +3262,17 @@ label.raid-form {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.raid-build-options { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+.raid-build-options legend { padding: 0 6px; }
+.raid-build-options legend span { margin-left: 8px; }
+.raid-build-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.raid-build-fields label { display: grid; gap: 6px; min-width: 0; }
+.raid-build-choice-list { padding: 0; margin: 0; display: grid; gap: 6px; list-style: none; }
+.raid-build-choice-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
+.raid-build-choice-list li span { overflow-wrap: anywhere; }
+.raid-build-summary { margin-top: 6px; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.raid-build-summary small { color: var(--muted); font-size: 11px; }
+.raid-build-summary strong { font-size: inherit; font-weight: 600; }
+.raid-build-filter { display: grid; gap: 6px; max-width: 340px; margin: 12px 0 16px; }
+@media (max-width: 380px) { .raid-build-fields { grid-template-columns: minmax(0, 1fr); } }

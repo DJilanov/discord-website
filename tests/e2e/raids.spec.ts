@@ -2299,7 +2299,7 @@ test("Repeated roster drags between populated parties save without crashing Reac
     expect(cardsFit, `Player labels and controls fit at ${width}px`).toBe(true);
   }
   await page.setViewportSize({ width: 1440, height: 1100 });
-  await page.locator(".raid-party-grid").screenshot({ path: "artifacts/roster-cards-desktop.png" });
+  await page.locator(".raid-party-grid").filter({ has: group(0) }).screenshot({ path: "artifacts/roster-cards-desktop.png" });
   await page.setViewportSize({ width: 390, height: 900 });
   await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
   await group(0).screenshot({ path: "artifacts/roster-cards-mobile.png" });
@@ -3947,5 +3947,97 @@ test("Imported four-player leveling roster renders every character, notes and or
   }
   await expect(facts.getByText("0 signed up", { exact: false })).toHaveCount(0);
   await smokeScreen(page, "four-player-confirmed");
+  expect(errors).toEqual([]);
+});
+
+test("Players offer off-specs and leaders select one raid build with explicit loot terms", async ({ page, context }) => {
+  test.setTimeout(180000);
+  const service = raidService(db, undefined, { deferDiscordPublication: true });
+  const organizer = await db.foreverMember.findUniqueOrThrow({ where: { id: memberIds[0] } });
+  const player = await db.foreverMember.findUniqueOrThrow({ where: { id: memberIds[1] } });
+  const character = await service.addCharacter(player, { name: "Flexible Browser", className: "Shaman", specialization: "Enhancement", region: "EU", faction: "Alliance", ruleset: "PvP" });
+  const eventId = await service.create(organizer, { requestKey: randomUUID(), game: "forever", realm: "", eventType: "raid", title: "Synthetic flexible raid", raidName: "Barrow Deeps", region: "EU", faction: "Alliance", ruleset: "PvP", localStart: "2035-11-05T19:00", durationMinutes: 120, signupMinutesBefore: 15, reserveMinutesBefore: 15, capacity: 10, roleCaps: { tank: 2, healer: 2, damage: 6 }, admission: "open", description: "Synthetic flexible signup browser fixture", catalogId: null, reserveLimit: 0, allowDuplicates: false, hardReserves: [] });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await signIn(context, 1);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto(`/raids/${eventId}`);
+  const picker = page.locator("details.raid-signup-character");
+  if (await picker.getAttribute("open") === null) await picker.locator("summary").click();
+  await picker.locator("label.raid-character-choice").filter({ has: page.getByRole("radio", { name: "Flexible Browser", exact: true }) }).click();
+  await expect(page.getByRole("radio", { name: "Flexible Browser", exact: true })).toBeChecked();
+  await page.getByRole("combobox", { name: "Off-spec", exact: true }).selectOption("Restoration");
+  await page.getByRole("combobox", { name: "Off-spec role", exact: true }).selectOption("healer");
+  await page.getByRole("checkbox", { name: "I can bring the gear and consumables for this off-spec.", exact: true }).check();
+  await page.getByRole("button", { name: "Add off-spec", exact: true }).click();
+  await expect(page.locator(".raid-build-choice-list")).toContainText("Restoration · Healer");
+  await page.getByRole("checkbox", { name: /I accept this event's roster and loot rules/ }).check();
+  await page.getByRole("button", { name: "Join roster", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Open signups", exact: true })).toContainText("Also plays:");
+  const saved = (await service.get(player, eventId)).signups[0];
+  expect(saved.buildOptions?.alternatives).toEqual([{ specialization: "Restoration", role: "healer" }]);
+  expect((await service.characters(player)).find((row) => row.id === character.id)?.buildOptions?.preferred.specialization).toBe("Enhancement");
+  await signIn(context);
+  await page.reload();
+  await page.getByRole("combobox", { name: "Available role", exact: true }).selectOption("healer");
+  const waiting = page.getByRole("region", { name: "Open signups", exact: true });
+  await expect(waiting).toContainText("Flexible Browser");
+  await waiting.getByRole("button", { name: "Choose Flexible Browser's raid spec and loot", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Select Flexible Browser's raid build", exact: true });
+  await dialog.getByRole("combobox", { name: "Assigned raid spec", exact: true }).selectOption("Restoration:healer");
+  await expect(dialog).toContainText("MS loot: Restoration · Healer");
+  await dialog.screenshot({ path: "artifacts/flexible-assignment-mobile.png" });
+  await dialog.getByRole("button", { name: "Add to roster", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  const party = page.getByRole("region", { name: "Group 1", exact: true });
+  await expect(party).toContainText("Restoration · Shaman");
+  await expect(party).toContainText("Preferred:");
+  await expect(party).toContainText("MS loot: Restoration · Healer");
+  expect((await service.get(organizer, eventId)).signups.filter((row) => row.status === "accepted")).toHaveLength(1);
+  expect((await service.characters(player)).find((row) => row.id === character.id)?.specialization).toBe("Enhancement");
+  await signIn(context, 1);
+  await page.reload();
+  await page.getByRole("combobox", { name: "Off-spec", exact: true }).selectOption("Elemental");
+  await page.getByRole("combobox", { name: "Off-spec role", exact: true }).selectOption("damage");
+  await page.getByRole("checkbox", { name: "I can bring the gear and consumables for this off-spec.", exact: true }).check();
+  await page.getByRole("button", { name: "Add off-spec", exact: true }).click();
+  await page.getByRole("checkbox", { name: /I accept this event's roster and loot rules/ }).check();
+  await page.getByRole("button", { name: "Update signup", exact: true }).click();
+  await expect(party).toContainText("Elemental · DPS");
+  const updated = (await service.get(player, eventId)).signups[0];
+  expect(updated.status).toBe("accepted");
+  expect(updated.character.specialization).toBe("Restoration");
+  expect(updated.role).toBe("healer");
+  await signIn(context);
+  await page.reload();
+  await party.getByRole("button", { name: "Choose Flexible Browser's raid spec and loot", exact: true }).click();
+  await dialog.getByRole("checkbox", { name: "Agree a different MS loot spec", exact: true }).check();
+  await expect(dialog.getByRole("button", { name: "Save assignment", exact: true })).toBeDisabled();
+  await dialog.getByRole("combobox", { name: "MS loot spec", exact: true }).selectOption("Enhancement:damage");
+  await dialog.getByLabel("Loot agreement", { exact: true }).fill("Player agreed in voice to keep DPS loot");
+  await dialog.getByRole("button", { name: "Save assignment", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(party).toContainText("MS loot: Enhancement · DPS");
+  await expect(party).toContainText("Player agreed in voice");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await party.screenshot({ path: "artifacts/flexible-roster-mobile.png" });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await party.screenshot({ path: "artifacts/flexible-roster-desktop.png" });
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const controlsFit = await party.locator(".raid-party-player-controls").evaluate((controls): boolean => {
+      const rectangles = Array.from(controls.children, (element) => element.getBoundingClientRect());
+      const bounds = controls.getBoundingClientRect();
+      const selector = controls.querySelector("select")!.getBoundingClientRect();
+      return selector.width >= 100 && rectangles.every((rectangle, index) =>
+        rectangle.left >= bounds.left - 1 && rectangle.right <= bounds.right + 1 &&
+        rectangles.slice(index + 1).every((other) =>
+          Math.min(rectangle.right, other.right) - Math.max(rectangle.left, other.left) <= 1 ||
+          Math.min(rectangle.bottom, other.bottom) - Math.max(rectangle.top, other.top) <= 1,
+        ),
+      );
+    });
+    expect(controlsFit, `Assignment and roster controls fit at ${width}px`).toBe(true);
+  }
   expect(errors).toEqual([]);
 });

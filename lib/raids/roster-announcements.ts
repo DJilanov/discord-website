@@ -91,7 +91,7 @@ export function rosterAnnouncementMessage(
         : player.className,
       55,
     );
-    const line = `${icon}**${discordText(player.name, 40)}**\n*${spec}${note}*`;
+    const line = `${icon}**${discordText(player.name, 40)}**\n*${spec}${note}*${player.lootSpec ? `\nMS loot: ${discordText(player.lootSpec, 75)} (agreed)` : ""}`;
     if ([...group.lines, line].join("\n\n").length > 850) continue;
     group.lines.push(line);
     group.shown++;

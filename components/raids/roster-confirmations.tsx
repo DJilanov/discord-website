@@ -1,5 +1,7 @@
 "use client";
 
+import { buildFromKey, buildKey, buildLabel, offeredBuilds } from "@/lib/raids/signup-builds";
+
 import {
   useCallback,
   useEffect,
@@ -418,6 +420,7 @@ export function RosterConfirmations({
               <li key={index}>
                 {offer.character.name} · {offer.character.specialization}{" "}
                 {offer.character.className} · {offer.role}
+                {offer.lootSpec && <span> · MS loot: {buildLabel(offer.lootSpec)}{offer.lootException ? ` · Agreed exception: ${offer.lootException}` : ""}</span>}
                 {offer.partyIndex !== null
                   ? ` · Group ${offer.partyIndex + 1}`
                   : ""}
@@ -472,6 +475,7 @@ export function RosterConfirmations({
                 <p>
                   {invite.offer.character.specialization}{" "}
                   {invite.offer.character.className} · {invite.offer.role}
+                  {invite.offer.lootSpec && <span> · MS loot: {buildLabel(invite.offer.lootSpec)}{invite.offer.lootException ? ` · Agreed exception: ${invite.offer.lootException}` : ""}</span>}
                   {invite.offer.partyIndex !== null
                     ? ` · Group ${invite.offer.partyIndex + 1}`
                     : ""}
@@ -548,12 +552,12 @@ export function RosterConfirmations({
                                 removedSignupId: invite.signupId,
                                 ...(fields.get("replacement")
                                   ? {
-                                      replacementSignupId: String(
-                                        fields.get("replacement"),
-                                      ),
+                                      replacementSignupId: String(fields.get("replacement")).split("|")[0],
+                                      ...(String(fields.get("replacement")).includes("|") ? { replacementBuild: buildFromKey(String(fields.get("replacement")).split("|")[1]) } : {}),
                                     }
                                   : {}),
                                 reason: String(fields.get("reason")),
+                                clearReplacementReserves: fields.get("clearReplacementReserves") === "on",
                                 manualVerified:
                                   fields.get("manualVerified") === "on",
                               },
@@ -572,11 +576,11 @@ export function RosterConfirmations({
                                   signup.status,
                                 ),
                               )
-                              .map((signup) => (
-                                <option key={signup.id} value={signup.id}>
-                                  {signup.character.name} · {signup.role}
+                              .flatMap((signup) => offeredBuilds(signup).map((build) => (
+                                <option key={`${signup.id}|${buildKey(build)}`} value={`${signup.id}|${buildKey(build)}`}>
+                                  {signup.character.name} · {buildLabel(build)}
                                 </option>
-                              ))}
+                              )))}
                           </select>
                         </label>
                         <label>
@@ -588,6 +592,7 @@ export function RosterConfirmations({
                             maxLength={500}
                           />
                         </label>
+                        <label className="roster-check"><input name="clearReplacementReserves" type="checkbox" />Clear the replacement&apos;s soft reserves if their MS loot spec changes.</label>
                         <label className="roster-check">
                           <input name="manualVerified" type="checkbox" />I
                           verified the replacement&apos;s availability; record

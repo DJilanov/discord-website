@@ -1,3 +1,4 @@
+import { buildOptionsSchema, buildKey } from "./signup-builds";
 import type {
   Prisma,
   PrismaClient,
@@ -164,12 +165,16 @@ export async function processFollowupInteraction(
                 409,
                 "Choose your character's specialization in the raid before signing up.",
               );
+            const profile = await client.foreverCharacter.findFirstOrThrow({ where: { id: current.characterId, memberId: member.id } });
+            const preferences = profile.buildOptions === null ? null : buildOptionsSchema.parse(profile.buildOptions);
+            const preferred = current.role === "participant" ? null : { specialization: character.specialization, role: z.enum(["tank", "healer", "damage"]).parse(current.role) };
             await service.signup(member, event.id, {
               characterId: current.characterId,
               specialization: character.specialization,
               role: z.enum(signupRoles).parse(current.role),
               acknowledge: true,
               policyChecksum: event.policyChecksum,
+              ...(preferences && preferred ? { buildOptions: { preferred, alternatives: [preferences.preferred, ...preferences.alternatives].filter((build) => buildKey(build) !== buildKey(preferred)) } } : {}),
             });
           }
           await client.foreverRaidFollowupInvitation.update({

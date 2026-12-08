@@ -59,7 +59,7 @@ test("Raid results PostgreSQL: authorization, atomic finishing, retry recovery a
           (name.startsWith("001_") ||
             (Number(name.slice(0, 3)) >= 14 &&
               Number(name.slice(0, 3)) <= 32) ||
-            [35, 36, 37, 38, 39, 40, 42, 43].includes(Number(name.slice(0, 3)))),
+            [35, 36, 37, 38, 39, 40, 42, 43, 44].includes(Number(name.slice(0, 3)))),
       )
       .sort())
       await pool.query(await readFile(`prisma/migrations/${name}`, "utf8"));

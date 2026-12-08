@@ -1,4 +1,5 @@
 import { discordText } from "./discord-format";
+import { buildKey, buildLabel } from "./signup-builds";
 import {
   nativeMessageSchema,
   type NativeButton,
@@ -78,6 +79,10 @@ export function rosterInvitationMessage(
     Date.parse(offer.startsAt) - prep.musterMinutes * 60000,
   ).toISOString();
   let description = `**${rosterReplyLabel(invitation.state)}**\n${discordText(offer.title, 150)}\n\n**${discordText(offer.character.name)}** · ${discordText(offer.character.specialization ?? "")} ${offer.character.className}\nRole: **${offer.role}**${offer.partyIndex !== null ? ` · Group ${offer.partyIndex + 1}` : ""}\nLeader: ${discordText(offer.leader, 80)}\nBe ready: ${timestamp(muster)}\nRaid: ${timestamp(offer.startsAt)} → ${timestamp(offer.endsAt, "t")}\nReply by: ${timestamp(invitation.deadline)}\n`;
+  if (offer.preferredBuild && offer.character.specialization && offer.role !== "participant" && buildKey(offer.preferredBuild) !== buildKey({ specialization: offer.character.specialization, role: offer.role }))
+    description += `Selected for your off-spec. Preferred: ${buildLabel(offer.preferredBuild)}.\n`;
+  if (offer.lootSpec)
+    description += `MS loot: **${buildLabel(offer.lootSpec)}**${offer.lootException ? ` · Leader exception: ${discordText(offer.lootException, 500)}` : " · assigned raid spec"}\n`;
   if (notice) description += `\n${discordText(notice, 400)}\n`;
   if (preparation) {
     const role = offer.role === "participant" ? "" : prep[offer.role];

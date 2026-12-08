@@ -9,6 +9,7 @@ import { gameSchema, realmSchema, validRealm, type RaidGame } from "./games";
 import type { ItemDetails } from "./item-detail-contracts";
 import { slotRequirementsSchema, type SlotRequirement } from "./slot-requirements";
 import { reserveGroupsSchema, type ReserveGroup } from "./reserve-groups";
+import { buildOptionsSchema, combatBuildSchema, lootOverrideSchema, type BuildOptions, type LootOverride } from "./signup-builds";
 
 export { classes } from "./specializations";
 export const roles = ["tank", "healer", "damage"] as const;
@@ -202,6 +203,9 @@ export const signupSchema = z
     specialization: specializationSchema.nullable(),
     role: z.enum(signupRoles),
     attendance: z.enum(attendanceChoices).default("joining"),
+    buildOptions: buildOptionsSchema.optional(),
+    saveBuildPreferences: z.boolean().default(false),
+    clearReserves: z.boolean().default(false),
   })
   .strict();
 export const reservesSchema = z
@@ -276,6 +280,9 @@ export const eventActionSchema = z.discriminatedUnion("action", [
       signupId: z.string().min(1).max(100),
       status: z.enum(["accepted", "bench"]),
       partyIndex: z.number().int().min(0).max(19).optional(),
+      build: combatBuildSchema.optional(),
+      lootOverride: lootOverrideSchema.nullable().optional(),
+      clearReserves: z.boolean().default(false),
     })
     .strict(),
   z
@@ -321,6 +328,7 @@ export interface MemberIdentity {
 }
 export interface CharacterView extends StoredCharacter {
   id: string;
+  buildOptions?: BuildOptions | null;
 }
 export interface CatalogItem {
   details?: ItemDetails;
@@ -342,6 +350,8 @@ export interface CatalogView {
   items: CatalogItem[];
 }
 export interface SignupView {
+  buildOptions?: BuildOptions | null;
+  lootOverride?: LootOverride | null;
   discord?: {
     id: string;
     displayName: string | null;

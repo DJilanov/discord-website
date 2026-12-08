@@ -1,5 +1,9 @@
 "use client";
 
+import { lootRole, type CombatBuild } from "@/lib/raids/signup-builds";
+import { BuildOptionsEditor } from "./build-options-editor";
+import { specializationMatchesClass } from "@/lib/raids/specializations";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -1652,22 +1656,21 @@ export function RaidDetail({
   const selectedCharacter = matching.find(
     (character) => character.id === characterId,
   );
-  const [specialization, setSpecialization] = useState<Specialization | "">(
-    (mine?.character.className === initialCharacter?.className
-      ? mine?.character.specialization
-      : undefined) ??
-      initialCharacter?.specialization ??
-      "",
-  );
-  const [role, setRole] = useState<RaidRole>(
-    (mine?.role && mine.role !== "participant" ? mine.role : null) ??
-      suggestedRole(initialCharacter?.specialization ?? null),
-  );
+  const initialBuild = mine ? mine.buildOptions?.preferred : initialCharacter?.buildOptions?.preferred;
+  const [specialization, setSpecialization] = useState<Specialization | "">(initialBuild?.specialization ?? mine?.character.specialization ?? initialCharacter?.specialization ?? "");
+  const [role, setRole] = useState<RaidRole>(initialBuild?.role ?? (mine?.role !== "participant" ? mine?.role : undefined) ?? suggestedRole(initialCharacter?.specialization ?? null));
+  const [alternatives, setAlternatives] = useState<CombatBuild[]>(mine ? (mine.buildOptions?.alternatives ?? []) : (initialCharacter?.buildOptions?.alternatives ?? []));
+  const [availableRole, setAvailableRole] = useState<RaidRole | "all">("all");
+  const validAlternatives = alternatives.filter((build) => selectedCharacter && specializationMatchesClass(selectedCharacter.className, build.specialization) && (build.specialization !== specialization || build.role !== role));
+  const keepsAssignment = mine?.status === "accepted" && mine.character.name === selectedCharacter?.name &&
+    mine.character.className === selectedCharacter?.className && mine.buildOptions &&
+    mine.buildOptions.preferred.specialization === specialization && mine.buildOptions.preferred.role === role &&
+    [{ specialization, role }, ...validAlternatives].some((build) => build.specialization === mine.character.specialization && build.role === mine.role);
   const clearsReserves = Boolean(
     mine?.reserves.length &&
     (mine.character.name !== selectedCharacter?.name ||
       mine.character.className !== selectedCharacter?.className ||
-      mine.character.specialization !== specialization),
+      (!mine.lootOverride && !keepsAssignment && (mine.character.specialization !== specialization || mine.role !== role))),
   );
   const now = useRaidClock(initialNow);
   const rosterOpen =
@@ -2000,6 +2003,8 @@ export function RaidDetail({
               roster={roster}
               open={rosterOpen}
               busy={busy}
+              availableRole={availableRole}
+              onAvailableRoleChange={setAvailableRole}
               onAdmit={(signupId, status, partyIndex) =>
                 void mutate(
                   {
@@ -2258,6 +2263,7 @@ export function RaidDetail({
                           ? text(data, "role")
                           : "participant",
                         attendance,
+                        ...(definition.combatRoles && specialization ? { buildOptions: { preferred: { specialization, role }, alternatives: validAlternatives }, saveBuildPreferences: data.has("saveBuildPreferences"), clearReserves: data.has("clearReserves") } : {}),
                       },
                     },
                     attendance !== "joining"
@@ -2360,10 +2366,9 @@ export function RaidDetail({
                           (entry) => entry.id === id,
                         );
                         setCharacterId(id);
-                        setSpecialization(character?.specialization ?? "");
-                        setRole(
-                          suggestedRole(character?.specialization ?? null),
-                        );
+                        setSpecialization(character?.buildOptions?.preferred.specialization ?? character?.specialization ?? "");
+                        setRole(character?.buildOptions?.preferred.role ?? suggestedRole(character?.specialization ?? null));
+                        setAlternatives(character?.buildOptions?.alternatives ?? []);
                       }}
                     />
                     {selectedCharacter && definition.combatRoles && (
@@ -2382,11 +2387,11 @@ export function RaidDetail({
                 {definition.combatRoles && (
                   <RolePicker value={role} disabled={busy} onChange={setRole} />
                 )}
+                {definition.combatRoles && selectedCharacter && specialization && (
+                  <BuildOptionsEditor key={selectedCharacter.id} className={selectedCharacter.className} preferred={{ specialization, role }} alternatives={validAlternatives} disabled={busy} onChange={setAlternatives} />
+                )}
                 {clearsReserves && (
-                  <p className="raid-notice" role="status">
-                    Changing character or specialization clears your soft
-                    reserves.
-                  </p>
+                  <label className="raid-check"><input name="clearReserves" type="checkbox" required />Clear my existing soft reserves for the new character or MS loot build. I will choose them again after saving.</label>
                 )}
                 {attendance !== "joining" && (
                   <p className="fine-print">
@@ -2450,7 +2455,7 @@ export function RaidDetail({
                 <>
                   <p className="raid-sr-count">
                     {mine?.reserves.length ?? 0}/
-                    {reserveQuota(event, mine?.role ?? "participant")} selected
+                    {reserveQuota(event, lootRole(mine))} selected
                   </p>
                   <Link
                     className="button secondary"

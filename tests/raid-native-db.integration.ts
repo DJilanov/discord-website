@@ -1,3 +1,4 @@
+import { z } from "zod";
 import "../scripts/env";
 import { discordEventPanel } from "../lib/raids/discord-panel";
 import {
@@ -320,7 +321,7 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
             filename.startsWith("035_") ||
             filename.startsWith("036_") ||
             filename.startsWith("038_") ||
-            filename.startsWith("039_") || filename.startsWith("042_") || filename.startsWith("043_")),
+            filename.startsWith("039_") || filename.startsWith("042_") || filename.startsWith("043_") || filename.startsWith("044_")),
       )
       .sort();
     for (const filename of migrations)
@@ -795,6 +796,7 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
           characterId: char.id,
           specialization: "Fury",
           role: "damage",
+          clearReserves: true,
         });
         await assert.rejects(
           service.reserves(members[1], eventId, { itemIds: [900001, 900001] }),
@@ -804,7 +806,8 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
         assert.deepEqual(view.reserveLimits, { tank: 3, healer: 2, damage: 1 });
         assert.deepEqual(
           view.signups.find((row) => row.isMine)!.reserves,
-          [900001],
+          [],
+          "Changing the MS loot role clears prior reserves with explicit consent",
         );
         const revised = await database.foreverRaidEvent.update({
           where: { id: eventId },
@@ -2194,6 +2197,136 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
         assert.ok(acknowledged.acknowledgedAt);
       },
     );
+    await context.test("Flexible signup assignments preserve preferences and enforce loot agreement and confirmation revisions", async () => {
+      const preferred = { specialization: "Enhancement" as const, role: "damage" as const };
+      const healer = { specialization: "Restoration" as const, role: "healer" as const };
+      const buildOptions = { preferred, alternatives: [healer] };
+      const character = await service.addCharacter(members[1], { game: "forever", realm: "", name: "Zzflex Shaman", className: "Shaman", specialization: "Enhancement", region: "EU", faction: "Alliance", ruleset: "PvP" });
+      const eventId = await createEvent({ eventType: "raid", raidName: raidCatalogFixture.raidName, catalogId, reserveLimit: 1, reserveLimits: { tank: 1, healer: 1, damage: 1 }, admission: "open" });
+      await service.signup(members[1], eventId, { acknowledge: true, characterId: character.id, specialization: preferred.specialization, role: preferred.role, buildOptions, saveBuildPreferences: true });
+      let event = await service.get(members[0], eventId);
+      const flexible = event.signups[0];
+      assert.deepEqual(flexible.buildOptions, buildOptions);
+      assert.equal((await service.characters(members[1])).find(row => row.id === character.id)!.specialization, "Enhancement");
+      assert.deepEqual((await service.characters(members[1])).find(row => row.id === character.id)!.buildOptions, buildOptions);
+      await assert.rejects(service.signup(members[1], eventId, { acknowledge: true, characterId: character.id, specialization: preferred.specialization, role: preferred.role, buildOptions: { preferred, alternatives: [{ specialization: "Holy", role: "healer" }] } }), /must match/);
+      await assert.rejects(service.manage(members[2], eventId, { action: "admit", signupId: flexible.id, status: "accepted", build: healer, version: event.version }), /organizer/);
+      await service.manage(members[0], eventId, { action: "set_slot_requirements", version: event.version, requirements: [{ partyIndex: 0, slotIndex: 0, className: "Shaman", role: "healer" }] });
+      event = await service.get(members[0], eventId);
+      await assert.rejects(service.manage(members[0], eventId, { action: "admit", signupId: flexible.id, status: "accepted", build: { specialization: "Elemental", role: "damage" }, version: event.version }), /has not offered/);
+      await service.manage(members[0], eventId, { action: "admit", signupId: flexible.id, status: "accepted", build: healer, version: event.version });
+      event = await service.get(members[0], eventId);
+      assert.equal(event.signups[0].role, "healer");
+      assert.equal(event.signups[0].character.specialization, "Restoration");
+      assert.equal(event.signups[0].slotIndex, 0);
+      assert.equal(event.signups.filter(row => row.status === "accepted").length, 1);
+      await service.reserves(members[1], eventId, { itemIds: [900001] });
+      const expandedOptions = { ...buildOptions, alternatives: [...buildOptions.alternatives, { specialization: "Elemental" as const, role: "damage" as const }] };
+      await service.signup(members[1], eventId, { acknowledge: true, characterId: character.id, specialization: preferred.specialization, role: preferred.role, buildOptions: expandedOptions });
+      event = await service.get(members[0], eventId);
+      assert.equal(event.signups[0].status, "accepted", "Editing offered alternatives keeps the selected place");
+      assert.equal(event.signups[0].character.specialization, "Restoration");
+      assert.equal(event.signups[0].role, "healer");
+      assert.deepEqual(event.signups[0].reserves, [900001]);
+      assert.deepEqual(event.signups[0].buildOptions, expandedOptions);
+      const second = (await service.characters(members[0])).find(row => row.game === "forever")!;
+      await service.signup(members[0], eventId, { acknowledge: true, characterId: second.id, specialization: second.specialization, role: "damage" });
+      event = await service.get(members[0], eventId);
+      const other = event.signups.find(row => row.id !== flexible.id)!;
+      await service.manage(members[0], eventId, { action: "admit", signupId: other.id, status: "accepted", version: event.version });
+      event = await service.get(members[0], eventId);
+      await publishRoster(members[0], eventId, { requestKey: randomUUID(), version: event.version, deadline: new Date(Date.parse(event.startsAt) - 3600000).toISOString(), preparation: defaultPreparation(event.raidName, event.game) }, database);
+      let dashboard = await rosterDashboard(members[0], eventId, database);
+      for (const invite of dashboard.invitations) await replyToRoster(invite.signupId === flexible.id ? members[1].discordId : members[0].discordId, { requestKey: randomUUID(), invitationId: invite.id, version: invite.version, choice: "confirmed", reason: "" }, database, async () => "member");
+      const original = dashboard.invitations.find(row => row.signupId === flexible.id)!;
+      const untouched = await database.foreverRaidRosterInvitation.findUniqueOrThrow({ where: { eventId_signupId: { eventId, signupId: other.id } } });
+      event = await service.get(members[0], eventId);
+      await assert.rejects(service.manage(members[0], eventId, { action: "admit", signupId: flexible.id, status: "accepted", build: preferred, clearReserves: true, version: event.version }), /reserved for/);
+      await service.manage(members[0], eventId, { action: "set_slot_requirements", version: event.version, requirements: [{ partyIndex: 0, slotIndex: 0, className: "Shaman", role: null }] });
+      event = await service.get(members[0], eventId);
+      await assert.rejects(service.manage(members[0], eventId, { action: "admit", signupId: flexible.id, status: "accepted", build: preferred, version: event.version }), /clears.*soft reserves/);
+      await service.manage(members[0], eventId, { action: "admit", signupId: flexible.id, status: "accepted", build: preferred, lootOverride: { ...healer, reason: "Player agreed to retain healing loot" }, version: event.version });
+      event = await service.get(members[0], eventId);
+      assert.deepEqual(event.signups.find(row => row.id === flexible.id)!.reserves, [900001]);
+      assert.equal(await syncPublishedRoster(eventId, database), 1);
+      dashboard = await rosterDashboard(members[0], eventId, database);
+      const revised = dashboard.invitations.find(row => row.signupId === flexible.id)!;
+      assert.equal(revised.state, "pending");
+      assert(revised.version > original.version);
+      assert.deepEqual(revised.offer.lootSpec, healer);
+      assert.equal(revised.offer.role, "damage");
+      assert.equal(revised.offer.lootException, "Player agreed to retain healing loot");
+      assert.deepEqual(await database.foreverRaidRosterInvitation.findUniqueOrThrow({ where: { id: untouched.id } }), untouched, "Only the changed player's confirmation is renewed");
+      await assert.rejects(replyToRoster(members[1].discordId, { requestKey: randomUUID(), invitationId: original.id, version: original.version, choice: "confirmed", reason: "" }, database, async () => "member"), /invitation changed/);
+      event = await service.get(members[0], eventId);
+      await assert.rejects(service.manage(members[0], eventId, { action: "admit", signupId: flexible.id, status: "accepted", lootOverride: null, version: event.version }), /clears.*soft reserves/);
+      await service.manage(members[0], eventId, { action: "admit", signupId: flexible.id, status: "accepted", lootOverride: null, clearReserves: true, version: event.version });
+      await syncPublishedRoster(eventId, database);
+      dashboard = await rosterDashboard(members[0], eventId, database);
+      const final = dashboard.invitations.find(row => row.signupId === flexible.id)!;
+      assert.deepEqual(final.offer.lootSpec, preferred);
+      await replyToRoster(members[1].discordId, { requestKey: randomUUID(), invitationId: final.id, version: final.version, choice: "confirmed", reason: "" }, database, async () => "member");
+      event = await service.get(members[0], eventId);
+      assert.deepEqual(event.signups.find(row => row.id === flexible.id)!.reserves, []);
+      assert.deepEqual((await service.characters(members[1])).find(row => row.id === character.id)!.buildOptions, buildOptions);
+      await service.manage(members[0], eventId, { action: "lock", version: event.version });
+      const exported = await service.export(members[0], eventId);
+      const payload = z.object({ schema: z.literal("forever-raid-loot.v3"), roster: z.array(z.object({ signupId: z.string(), preferredBuild: z.unknown().optional(), lootSpec: z.unknown().optional() })) }).parse(exported.payload);
+      assert.deepEqual(payload.roster.find(row => row.signupId === flexible.id)!.lootSpec, preferred);
+    });
+    await context.test("Locked replacements may use an offered off-spec without rewriting the original snapshot", async () => {
+      const preferred = { specialization: "Enhancement" as const, role: "damage" as const };
+      const healer = { specialization: "Restoration" as const, role: "healer" as const };
+      const character = await service.addCharacter(members[2], { game: "forever", realm: "", name: "Zzheal Replacement", className: "Shaman", specialization: "Enhancement", region: "EU", faction: "Alliance", ruleset: "PvP" });
+      const originalCharacter = (await service.characters(members[1])).find(row => row.className === "Warrior" && row.game === "forever")!;
+      const eventId = await createEvent({ admission: "open" });
+      await service.signup(members[1], eventId, { acknowledge: true, characterId: originalCharacter.id, specialization: originalCharacter.specialization, role: "damage" });
+      await service.signup(members[2], eventId, { acknowledge: true, characterId: character.id, specialization: preferred.specialization, role: preferred.role, buildOptions: { preferred, alternatives: [healer] } });
+      let event = await service.get(members[0], eventId);
+      const original = event.signups.find(row => row.character.name === originalCharacter.name)!;
+      const replacement = event.signups.find(row => row.id !== original.id)!;
+      await service.manage(members[0], eventId, { action: "admit", signupId: original.id, status: "accepted", version: event.version });
+      event = await service.get(members[0], eventId);
+      await publishRoster(members[0], eventId, { requestKey: randomUUID(), version: event.version, deadline: new Date(Date.parse(event.startsAt) - 3600000).toISOString(), preparation: defaultPreparation(event.raidName, event.game) }, database);
+      const invite = (await rosterDashboard(members[0], eventId, database)).invitations[0];
+      await replyToRoster(members[1].discordId, { requestKey: randomUUID(), invitationId: invite.id, version: invite.version, choice: "confirmed", reason: "" }, database, async () => "member");
+      event = await service.get(members[0], eventId);
+      await service.manage(members[0], eventId, { action: "lock", version: event.version });
+      const before = await service.export(members[0], eventId);
+      await replyToRoster(members[1].discordId, { requestKey: randomUUID(), invitationId: invite.id, version: invite.version, choice: "declined", reason: "Cannot attend" }, database, async () => "member");
+      event = await service.get(members[0], eventId);
+      await amendRoster(members[0], eventId, { requestKey: randomUUID(), version: event.version, removedSignupId: original.id, replacementSignupId: replacement.id, replacementBuild: healer, manualVerified: true, reason: "Replacement confirmed healing in voice" }, database);
+      event = await service.get(members[0], eventId);
+      assert.equal(event.signups.find(row => row.id === replacement.id)!.role, "healer");
+      assert.equal(event.signups.find(row => row.id === replacement.id)!.character.specialization, "Restoration");
+      const snapshot = await database.foreverRaidLootSnapshot.findUniqueOrThrow({ where: { eventId } });
+      assert.equal(snapshot.checksum, before.checksum);
+      const after = await service.export(members[0], eventId);
+      const payload = z.object({ roster: z.array(z.object({ signupId: z.string(), lootSpec: z.unknown().optional() })) }).parse(after.payload);
+      assert.deepEqual(payload.roster.find(row => row.signupId === replacement.id)!.lootSpec, healer);
+    });
+    await context.test("Native off-spec choices are class-validated and require the final signup confirmation", async () => {
+      const eventId = await createEvent({ admission: "open" });
+      const character = await service.addCharacter(members[2], { game: "forever", realm: "", name: "Zzflex Druid", className: "Druid", specialization: "Feral", region: "EU", faction: "Alliance", ruleset: "PvP" });
+      const initial = await open(eventId, members[2]);
+      const selected = await act(members[2], initial, "character", character.id);
+      const editor = await act(members[2], selected, "builds");
+      assert.match(editor.embeds[0].description, /gear and consumables/);
+      const wrong = await finish(privateInput(members[2], control(editor, "build_choices"), ["Holy:healer"]));
+      assert.match(wrong.content || wrong.embeds[0]?.description || "", /class/);
+      assert.equal(await database.foreverRaidSignup.count({ where: { eventId } }), 0);
+      const fresh = await open(eventId, members[2]);
+      const again = await act(members[2], fresh, "character", character.id);
+      const edits = await act(members[2], again, "builds");
+      const chosen = await finish(privateInput(members[2], control(edits, "build_choices"), ["Feral:tank", "Restoration:healer"]));
+      const ready = await act(members[2], chosen, "builds_back");
+      assert.equal(await database.foreverRaidSignup.count({ where: { eventId } }), 0);
+      await act(members[2], ready, "confirm");
+      const event = await service.get(members[0], eventId);
+      assert.equal(event.signups.length, 1);
+      assert.equal(event.signups[0].buildOptions!.alternatives.length, 2);
+      assert.equal(event.signups[0].status, "registered");
+    });
     await context.test(
       "Roster removal and reserve groups preserve players, capacity and attendance across admission modes",
       async () => {

@@ -1,3 +1,4 @@
+import { buildLabel, lootBuild } from "./signup-builds";
 import { storedCharacterSchema } from "./contracts";
 import { jsonChecksum } from "./json";
 import { offerSchema } from "./roster-confirmation-contracts";
@@ -8,12 +9,14 @@ export interface RosterPlayer {
   specialization: string | null;
   state: string;
   selected: boolean;
+  lootSpec?: string;
 }
 interface AttendanceSignup {
   id: string;
   status: string;
   role: string;
   character: unknown;
+  lootOverride?: unknown;
 }
 interface AttendanceInvitation {
   signupId: string;
@@ -46,6 +49,7 @@ export function rosterPlayers(
       specialization: character.specialization ?? null,
       state,
       selected: true,
+      ...(signup.lootOverride != null ? { lootSpec: buildLabel(lootBuild({ ...signup, character })!) } : {}),
     };
   });
   for (const invitation of invitations) {

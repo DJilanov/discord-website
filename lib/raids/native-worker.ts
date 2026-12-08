@@ -1,3 +1,4 @@
+import { lootRole, assignedBuild, buildFromKey, buildKey, offeredBuilds, optionsMatchClass, buildOptionsSchema } from "./signup-builds";
 import { randomUUID } from "node:crypto";
 import { isRosterInteraction, processRosterInteraction } from "./roster-confirmation-interactions";
 import { isFollowupInteraction } from "./followup-interactions";
@@ -132,6 +133,8 @@ async function ownSignup(
           characterId: record.characterId,
           character: record.character,
           role: record.role,
+          ...(record.buildOptions !== null ? { buildOptions: record.buildOptions } : {}),
+          ...(record.lootOverride !== null ? { lootOverride: record.lootOverride } : {}),
           status: record.status,
           reserves: record.reserves,
           policyChecksum: record.policyChecksum,
@@ -164,14 +167,16 @@ async function initialState(
   const selected =
     characters.find((character) => character.id === saved?.characterId) ??
     characters[0];
+  const preference = mine ? mine.buildOptions : selected?.buildOptions;
   return nativeStateSchema.parse({
     mode,
+    alternatives: preference?.alternatives ?? [],
     characterId: selected?.id ?? null,
     className: selected?.className ?? null,
     specialization:
-      mine?.character.specialization ?? selected?.specialization ?? null,
+      preference?.preferred.specialization ?? mine?.character.specialization ?? selected?.specialization ?? null,
     role: eventTypeDefinitions[event.eventType].combatRoles
-      ? (mine?.role ?? suggestedRole(selected?.specialization ?? null))
+      ? (preference?.preferred.role ?? mine?.role ?? suggestedRole(selected?.specialization ?? null))
       : "participant",
     attendance:
       mine?.status === "absent" || mine?.status === "tentative"
@@ -392,10 +397,11 @@ async function processInput(
         throw new HttpError(403, "Choose one of your compatible characters.");
       state.characterId = character?.id ?? null;
       state.className = character?.className ?? null;
-      state.specialization = character?.specialization ?? null;
+      state.specialization = character?.buildOptions?.preferred.specialization ?? character?.specialization ?? null;
+      state.alternatives = character?.buildOptions?.alternatives ?? [];
       state.name = "";
       state.role = eventTypeDefinitions[event.eventType].combatRoles
-        ? suggestedRole(state.specialization)
+        ? (character?.buildOptions?.preferred.role ?? suggestedRole(state.specialization))
         : "participant";
     } else if (action === "class") {
       requireMode(state, "signup");
@@ -406,6 +412,7 @@ async function processInput(
         );
       state.className = z.enum(classes).parse(singleValue(input));
       state.specialization = null;
+      state.alternatives = [];
     } else if (action === "spec") {
       requireMode(state, "signup");
       const className = selected?.className ?? state.className;
@@ -426,6 +433,21 @@ async function processInput(
       state.role = z
         .enum(["tank", "healer", "damage"])
         .parse(singleValue(input));
+    } else if (action === "builds") {
+      requireMode(state, "signup");
+      if (!selected || !state.specialization || state.role === "participant") throw new HttpError(400, "Choose your character and preferred raid build first.");
+      state.alternatives = state.alternatives.filter((build) => buildKey(build) !== buildKey({ specialization: state.specialization!, role: state.role as "tank" | "healer" | "damage" }));
+      state.mode = "builds";
+      state.rememberBuilds = true;
+    } else if (action === "build_choices") {
+      requireMode(state, "builds");
+      if (!selected || !state.specialization || state.role === "participant") throw new HttpError(400, "Choose a combat character first.");
+      const options = buildOptionsSchema.parse({ preferred: { specialization: state.specialization, role: state.role }, alternatives: z.array(z.string()).max(8).parse(input.data.values ?? []).map(buildFromKey) });
+      if (!optionsMatchClass(options, selected.className)) throw new HttpError(400, "Choose builds for your character's class.");
+      state.alternatives = options.alternatives;
+    } else if (action === "builds_back") {
+      requireMode(state, "builds");
+      state.mode = "signup";
     } else if (action === "name") {
       requireMode(state, "signup");
       if (state.characterId)
@@ -476,6 +498,7 @@ async function processInput(
         specialization: state.specialization,
         role: state.role,
         attendance: state.attendance,
+        ...(eventTypeDefinitions[event.eventType].combatRoles && state.specialization && state.role !== "participant" ? { buildOptions: { preferred: { specialization: state.specialization, role: state.role }, alternatives: state.alternatives.filter((build) => buildKey(build) !== buildKey({ specialization: state.specialization!, role: state.role as "tank" | "healer" | "damage" })) }, saveBuildPreferences: state.rememberBuilds } : {}),
       });
       terminal = true;
       notice =
@@ -518,7 +541,7 @@ async function processInput(
       const mine = event.signups.find((signup) => signup.isMine);
       if (
         !event.catalog ||
-        !reserveQuota(event, mine?.role ?? "participant") ||
+        !reserveQuota(event, lootRole(mine)) ||
         !mine ||
         !participatingStatuses.some((status) => status === mine.status)
       )
@@ -543,7 +566,7 @@ async function processInput(
             "This item is unavailable, hard-reserved or ineligible for your class.",
           );
         if (
-          state.itemIds.length >= reserveQuota(event, mine.role) ||
+          state.itemIds.length >= reserveQuota(event, lootRole(mine)) ||
           (!event.allowDuplicates && state.itemIds.includes(itemId))
         )
           throw new HttpError(
@@ -597,7 +620,15 @@ async function processInput(
       if (!event.signups.some((signup) => signup.id === value))
         throw new HttpError(404, "Signup not found.");
       state.signupId = value;
+      state.assignmentBuild = assignedBuild(event.signups.find((signup) => signup.id === value)!);
       state.eventVersion = event.version;
+    } else if (action === "candidate_build") {
+      requireMode(state, "manage");
+      if (!event.isOrganizer) throw new HttpError(403, "Only the organizer can choose raid assignments.");
+      const candidate = event.signups.find((signup) => signup.id === state.signupId);
+      const build = buildFromKey(singleValue(input));
+      if (!candidate || !offeredBuilds(candidate).some((offer) => buildKey(offer) === buildKey(build))) throw new HttpError(409, "Choose one of this player's offered builds.");
+      state.assignmentBuild = build;
     } else if (
       action === "accept" ||
       action === "bench" ||
@@ -618,6 +649,7 @@ async function processInput(
               version: state.eventVersion,
               signupId: state.signupId,
               status: action === "accept" ? "accepted" : "bench",
+              ...(action === "accept" && state.assignmentBuild ? { build: state.assignmentBuild } : {}),
             },
       );
       state.signupId = null;
@@ -655,7 +687,7 @@ async function processInput(
         mine &&
         participatingStatuses.some((status) => status === mine.status) &&
         event.catalog &&
-        reserveQuota(event, mine?.role ?? "participant") > 0 &&
+        reserveQuota(event, lootRole(mine)) > 0 &&
         Date.parse(event.reservesCloseAt) > Date.now();
       draft = await makeDraft(
         client,

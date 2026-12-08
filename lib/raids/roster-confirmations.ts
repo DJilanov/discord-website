@@ -1,5 +1,6 @@
 import { requirementAt, requirementMatches, slotRequirementsSchema } from "./slot-requirements";
 import { createHash, randomUUID } from "node:crypto";
+import { assignedBuild, buildKey, buildMetadata, lootBuild, lootRole, offeredBuilds } from "./signup-builds";
 import {
   Prisma,
   type PrismaClient,
@@ -106,6 +107,7 @@ export function rosterOffer(
     realm: event.realm,
     character: storedCharacterSchema.parse(signup.character),
     role: signup.role,
+    ...buildMetadata({ ...signup, character: storedCharacterSchema.parse(signup.character) }),
     partyIndex: signup.partyIndex,
     startsAt: event.startsAt.toISOString(),
     endsAt: event.endsAt.toISOString(),
@@ -122,7 +124,7 @@ export function rosterOffer(
             ? null
             : reserveLimitsSchema.parse(event.reserveLimits),
       },
-      z.enum(["tank", "healer", "damage", "participant"]).parse(signup.role),
+      lootRole({ ...signup, character: storedCharacterSchema.parse(signup.character) }),
     ),
     allowDuplicates: event.allowDuplicates,
     hardReserves: event.hardReserves,
@@ -853,15 +855,24 @@ export async function amendRoster(
           409,
           "Choose an available bench or waiting player.",
         );
+      const replacementCharacter = replacement ? storedCharacterSchema.parse(replacement.character) : null;
+      const chosenBuild = input.replacementBuild ?? (replacement && replacementCharacter ? assignedBuild({ ...replacement, character: replacementCharacter }) : null);
+      if (input.replacementBuild && (!replacement || !replacementCharacter || !offeredBuilds({ ...replacement, character: replacementCharacter }).some((build) => buildKey(build) === buildKey(input.replacementBuild!))))
+        throw new HttpError(409, "Choose one of the replacement's offered builds.");
+      const chosenCharacter = replacementCharacter && chosenBuild ? { ...replacementCharacter, specialization: chosenBuild.specialization } : replacementCharacter;
+      const chosenRole = chosenBuild?.role ?? replacement?.role;
+      const replacementLootChanged = Boolean(replacement && replacementCharacter && chosenCharacter && jsonChecksum(lootBuild({ ...replacement, character: replacementCharacter })) !== jsonChecksum(lootBuild({ ...replacement, character: chosenCharacter, role: chosenRole! })));
+      if (replacementLootChanged && replacement?.reserves.length && !input.clearReplacementReserves)
+        throw new HttpError(409, "Changing the replacement's MS loot spec clears their soft reserves. Confirm clearing them first.");
       if (replacement) {
         if (!input.manualVerified)
           throw new HttpError(
             409,
             "Verify the replacement's availability and acknowledge the manual confirmation.",
           );
-        const character = storedCharacterSchema.parse(replacement.character);
+        const character = chosenCharacter!;
         const requirement = removed.partyIndex !== null && removed.slotIndex !== null ? requirementAt(slotRequirementsSchema.parse(event.slotRequirements), {partyIndex:removed.partyIndex,slotIndex:removed.slotIndex}) : undefined;
-        if (requirement && !requirementMatches(requirement,{className:character.className,role:replacement.role})) throw new HttpError(409,"The replacement must match the class and role reserved for this slot.");
+        if (requirement && !requirementMatches(requirement,{className:character.className,role:chosenRole!})) throw new HttpError(409,"The replacement must match the class and role reserved for this slot.");
         const caps = z.record(z.string(), z.number()).parse(event.roleCaps);
         if (
           !replacement.member.active ||
@@ -879,12 +890,9 @@ export async function amendRoster(
             "The replacement must have a compatible character and acknowledge the current rules.",
           );
         if (
-          event.signups.filter(
-            (row) =>
-              row.status === "accepted" &&
-              row.id !== removed.id &&
-              row.role === replacement.role,
-          ).length >= (caps[replacement.role] ?? event.capacity)
+          chosenRole !== "tank" && event.signups.filter(
+            (row) => row.status === "accepted" && row.id !== removed.id && row.role === chosenRole,
+          ).length >= (caps[chosenRole!] ?? event.capacity)
         )
           throw new HttpError(
             409,
@@ -905,6 +913,9 @@ export async function amendRoster(
           where: { id: replacement.id },
           data: {
             status: "accepted",
+            character: chosenCharacter!,
+            role: chosenRole!,
+            reserves: replacementLootChanged ? [] : replacement.reserves,
             partyIndex: removed.partyIndex,
             slotIndex: removed.slotIndex,
           },
@@ -937,6 +948,7 @@ export async function amendRoster(
             signupId: row.id,
             character: row.character,
             role: row.role,
+            ...buildMetadata({ ...row, character: storedCharacterSchema.parse(row.character) }),
             partyIndex: row.partyIndex,
             slotIndex: row.slotIndex,
             reserves: row.reserves,

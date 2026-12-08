@@ -178,6 +178,8 @@ export async function nativeRaidInteraction(
           "remove",
           "view",
           "candidate",
+          "build_choices",
+          "candidate_build",
         ];
         if (
           input.data.component_type !==

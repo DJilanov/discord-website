@@ -65,7 +65,7 @@ test("Linked Discord posts persist, follow event edits and never recreate delete
         const number = Number(name.slice(0, 3));
         return (
           name.endsWith(".sql") &&
-          ([1, 2, 13, 35, 36, 37, 38, 39, 42, 43].includes(number) ||
+          ([1, 2, 13, 35, 36, 37, 38, 39, 42, 43, 44].includes(number) ||
             (number >= 14 && number <= 33))
         );
       })
