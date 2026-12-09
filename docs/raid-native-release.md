@@ -1,5 +1,25 @@
 # Native Raid Pilot Release
 
+## December 9, 2026 — private form continuity and recovery
+
+Name and reserve-search modals opened from a private signup panel now acknowledge
+with an update to that same panel. They no longer create another private reply
+with a separate set of controls. A supplied modal-origin message must belong to
+the bot and be private; a modal without an origin message retains the existing
+private-response fallback. Actor, source event, revision, expiry, membership and
+retry checks remain unchanged. This follows Discord's
+[component-modal response contract](https://github.com/discord/discord-api-docs/blob/main/developers/interactions/receiving-and-responding.mdx).
+
+The initial character setup also includes **Continue on website**, a direct link
+that works independently of the interaction callback. Character creation still
+requires **Save character & continue**, followed by a separate **Confirm signup**;
+reopening the flow cannot create duplicate characters or signups.
+
+The reported failed click did not appear at the application endpoint. A later
+fresh panel completed character creation and explicit signup successfully. The
+changes above harden panel continuity and recovery; they do not establish the
+cause of that missing request. Private incident records retain that distinction.
+
 ## November 1, 2026 — server-specific native membership correction
 
 Live worker-only fix at 03:42:08 UTC: native signup verifies membership in the

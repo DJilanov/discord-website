@@ -595,28 +595,28 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
               (await nativeRaidInteraction(nameRequest, database)).type,
               9,
             );
-            message = await finish(
-              {
+            const nameSubmission = {
                 ...nameRequest,
                 id: snowflake(),
                 token: `native-test-${snowflake()}`,
-                type: 5,
+                type: 5 as const,
                 data: {
                   custom_id: control(message, "name"),
                   components: [
                     {
                       type: 18,
                       component: {
-                        type: 4,
+                        type: 4 as const,
                         custom_id: "name",
                         value: `New ${index === 0 ? "Alpha" : "Bravo"}`,
                       },
                     },
                   ],
                 },
-              },
-              nativeTransport,
-            );
+            };
+            if (index === 1) delete nameSubmission.message;
+            assert.equal((await nativeRaidInteraction(nameSubmission, database)).type, index === 1 ? 5 : 6);
+            message = await finish(nameSubmission, nativeTransport);
             await next("register");
             assert.equal(
               await database.foreverRaidSignup.count({ where: { eventId } }),
@@ -674,7 +674,15 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
             ],
           },
         };
+        const forgedOrigin = { ...submit, id: snowflake(), token: `native-test-${snowflake()}`, message: { ...submit.message!, flags: 0 } };
+        await assert.rejects(nativeRaidInteraction(forgedOrigin, database), /private event panel/);
+        assert.equal(await database.foreverRaidNativeWork.count({ where: { id: forgedOrigin.id } }), 0);
+        const acknowledgement = await nativeRaidInteraction(submit, database);
+        assert.equal(acknowledgement.type, 6, "A component modal updates its existing private panel");
+        assert.deepEqual(await nativeRaidInteraction(submit, database), acknowledgement, "Retries retain the original acknowledgement");
         message = await finish(submit);
+        assert.equal(message.embeds[0].title, "Step 1 of 2 · Your character");
+        assert.match(message.embeds[0].description, /New Tester/);
         message = await act(members[2], message, "register");
         assert.equal(
           await database.foreverRaidSignup.count({ where: { eventId } }),

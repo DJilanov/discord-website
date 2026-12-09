@@ -243,6 +243,12 @@ test("First signup separates saved character setup from explicit raid confirmati
         (control) => control.type === 2 && control.label === "Confirm signup",
       ),
   );
+  const website = setup.components.flatMap<NativeButton | NativeSelect>((row) => row.components).find((control) => control.type === 2 && control.label === "Continue on website");
+  assert(website?.type === 2);
+  assert.equal(website.style, 5);
+  assert.equal(website.url, `http://127.0.0.1:19300/raids/${event.id}`);
+  assert.equal(website.custom_id, undefined);
+  assert(setup.components.length <= 5);
   const confirm = panel("signup");
   assert.equal(confirm.embeds[0].title, "Step 2 of 2 · Confirm your signup");
   assert(

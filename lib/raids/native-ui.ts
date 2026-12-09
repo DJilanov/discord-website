@@ -241,6 +241,7 @@ export function renderNativePanel(
           button(draft, "close", "Cancel"),
         ]),
       );
+      components.push(row([{ ...details, label: "Continue on website" }]));
     } else {
       title =
         state.attendance === "joining"

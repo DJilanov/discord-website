@@ -80,7 +80,7 @@ export async function validateNativeSource(
         "This private view changed. Reopen My signup from the original event post.",
       );
     if (
-      input.type === 3 &&
+      (input.type === 3 || input.message !== undefined) &&
       (!input.message ||
         input.message.author.id !== settings.applicationId ||
         (input.message.flags & 64) !== 64)
@@ -235,7 +235,7 @@ export async function nativeRaidInteraction(
         };
       } else {
         response =
-          target.kind === "draft" && input.type === 3
+          target.kind === "draft" && (input.type === 3 || input.message !== undefined)
             ? { type: 6 }
             : { type: 5, data: { flags: 64 } };
         await client.foreverRaidNativeWork.create({
