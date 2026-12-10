@@ -33,7 +33,8 @@ import {
   seatAvailable,
   validateEvent,
 } from "./policy";
-import { reserveQuota } from "./loot-policy";
+import { reserveQuota, reserveSnapshotMetadata } from "./loot-policy";
+import { noReserveAwards, reserveAwardsSchema } from "./reserve-awards";
 import { jsonChecksum } from "./json";
 import { eventPolicyChecksum } from "./event-policy";
 import { enrichCatalogItems } from "./item-details";
@@ -407,6 +408,7 @@ function view(event: StoredEvent, member: MemberIdentity): EventView {
             checksum: event.catalog.checksum,
             sourcePatch: bundle.sourcePatch,
             clientBuild: bundle.clientBuild,
+            coverage: bundle.coverage,
             items: enrichCatalogItems(bundle.game, bundle.items),
           }
         : null,
@@ -414,6 +416,8 @@ function view(event: StoredEvent, member: MemberIdentity): EventView {
       .filter((signup) => signup.status !== "withdrawn")
       .map((signup) => ({
         id: signup.id,
+        reserveAwards: signup.reserveAwards == null ? null : reserveAwardsSchema.parse(signup.reserveAwards),
+        isRaidLead: signup.memberId === event.organizerId,
         buildOptions: signup.buildOptions === null ? null : buildOptionsSchema.parse(signup.buildOptions),
         lootOverride: signup.lootOverride === null ? null : lootOverrideSchema.parse(signup.lootOverride),
         character: storedCharacterSchema.parse(signup.character),
@@ -1368,6 +1372,7 @@ export function raidService(
                 : reserveLimitsSchema.parse(event.reserveLimits),
           },
           lootRole({ character: snapshot, role: assignedRole, lootOverride: inheritedOverride }),
+          { reserveAwards: old?.reserveAwards, isRaidLead: member.id === event.organizerId },
         );
         if (reserves.length > limit)
           throw new HttpError(
@@ -1530,6 +1535,7 @@ export function raidService(
                 : reserveLimitsSchema.parse(event.reserveLimits),
           },
           lootRole({ ...signup, character: storedCharacterSchema.parse(signup.character) }),
+          { reserveAwards: signup.reserveAwards, isRaidLead: signup.memberId === event.organizerId },
         );
         if (
           itemIds.length > limit ||
@@ -1602,6 +1608,21 @@ export function raidService(
           if (jsonChecksum(input.groups) === jsonChecksum(event.reserveGroups)) return;
           await client.foreverRaidEvent.update({ where: { id }, data: { reserveGroups: input.groups } });
           await audit(client, id, member.id, "reserve_groups_updated", { groups: input.groups });
+          return;
+        }
+        if (input.action === "set_reserve_awards") {
+          if (!event.catalog || !event.reserveLimit || (await clock(client)) >= event.reservesCloseAt)
+            throw new HttpError(409, "SR awards can only be changed while soft reserves are open.");
+          const signup = event.signups.find((row) => row.id === input.signupId && participatingStatuses.some((status) => status === row.status));
+          if (!signup) throw new HttpError(404, "Participating signup not found.");
+          const before = signup.reserveAwards == null ? noReserveAwards : reserveAwardsSchema.parse(signup.reserveAwards);
+          const limit = reserveQuota({ reserveLimit: event.reserveLimit, reserveLimits: event.reserveLimits === null ? null : reserveLimitsSchema.parse(event.reserveLimits) }, lootRole({ ...signup, character: storedCharacterSchema.parse(signup.character) }), { reserveAwards: input.awards, isRaidLead: signup.memberId === event.organizerId });
+          const exceeds = signup.reserves.length > limit;
+          if (exceeds && !input.clearReserves)
+            throw new HttpError(409, "This player has more saved SRs than the new allowance. Ask them to reduce their choices or confirm clearing their reserves.");
+          if (jsonChecksum(before) === jsonChecksum(input.awards) && !exceeds) return;
+          await client.foreverRaidSignup.update({ where: { id: signup.id }, data: { reserveAwards: input.awards, ...(exceeds ? { reserves: [] } : {}) } });
+          await audit(client, id, member.id, "reserve_awards_updated", { signupId: signup.id, before, after: input.awards, limit, clearedReserves: exceeds ? signup.reserves : [] });
           return;
         }
         if (input.action === "remove_from_roster") {
@@ -1785,7 +1806,7 @@ export function raidService(
                 409,
                 "Existing signup roles do not match this event type. Those players must withdraw before changing the type.",
               );
-            if (signup.reserves.length > reserveQuota(settings, lootRole({ ...signup, character: storedCharacterSchema.parse(signup.character) })))
+            if (signup.reserves.length > reserveQuota(settings, lootRole({ ...signup, character: storedCharacterSchema.parse(signup.character) }), { reserveAwards: signup.reserveAwards, isRaidLead: signup.memberId === event.organizerId }))
               throw new HttpError(
                 409,
                 "An existing signup exceeds the new SR allowance. Ask the player to reduce their reserves first.",
@@ -2129,6 +2150,7 @@ export function raidService(
               ...buildMetadata({ ...row, character: storedCharacterSchema.parse(row.character) }),
               ...positions.get(row.id),
               reserves: row.reserves,
+              ...reserveSnapshotMetadata({ reserveLimit: event.reserveLimit, reserveLimits: event.reserveLimits === null ? null : reserveLimitsSchema.parse(event.reserveLimits) }, lootRole({ ...row, character: storedCharacterSchema.parse(row.character) }), { reserveAwards: row.reserveAwards, isRaidLead: row.memberId === event.organizerId }),
               policyChecksum: row.policyChecksum,
               acknowledgedAt: row.acknowledgedAt?.toISOString() ?? null,
             })),

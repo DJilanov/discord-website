@@ -3374,6 +3374,163 @@ test("Create, join, reserve, bench and lock a Forever raid on desktop and mobile
     page.getByText("Soft reserves closed.", { exact: true }),
   ).toBeVisible();
 });
+test("Barrow SoftRes uses role defaults, real icons and reusable player award controls", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120000);
+  await signIn(context);
+  const service = raidService(db);
+  const raw: unknown = JSON.parse(
+    await readFile("content/raid-catalogs/forever/barrow-deeps.json", "utf8"),
+  );
+  const bundle = z.record(z.string(), z.unknown()).parse(raw);
+  const barrowId = await stageCatalog(
+    { ...bundle, sourcePatch: `browser-barrow-${randomUUID()}` },
+    staffId,
+    db,
+  );
+  await reviewCatalog(
+    barrowId,
+    staffId,
+    "published",
+    "Isolated Barrow browser test",
+    db,
+  );
+  await page.goto("/raids/new");
+  await page
+    .getByLabel("Raid preset", { exact: true })
+    .selectOption("Barrow Deeps");
+  await page.getByLabel("Loot catalog", { exact: true }).selectOption(barrowId);
+  await expect(page.getByLabel("Tank SR", { exact: true })).toHaveValue("3");
+  await expect(page.getByLabel("Healer SR", { exact: true })).toHaveValue("3");
+  await expect(page.getByLabel("DPS SR", { exact: true })).toHaveValue("2");
+  await expect(page.getByLabel("Leader SR", { exact: true })).toHaveValue("3");
+  const automaticBonus = page.getByLabel("Automatically grant the consuming bonus (+1 SR) to everyone", { exact: true });
+  await expect(automaticBonus).not.toBeChecked();
+  await expect(
+    page.getByText("This loot list is incomplete.", { exact: false }),
+  ).toBeVisible();
+  await page
+    .getByLabel("Title", { exact: true })
+    .fill("Synthetic Barrow loot awards");
+  await page.getByLabel(/Starts \(Central/).fill("2035-11-05T19:00");
+  await page.getByLabel("Admission", { exact: true }).selectOption("open");
+  await page.getByRole("button", { name: "Create event", exact: true }).click();
+  await expect(page).toHaveURL(/\/raids\/[a-z0-9]{20,40}$/);
+  const eventId = page.url().split("/").pop()!;
+  const member = await db.foreverMember.findUniqueOrThrow({
+    where: { id: memberIds[0] },
+  });
+  const character = await service.addCharacter(member, {
+    name: "Barrow Browser",
+    game: "forever",
+    realm: "",
+    className: "Warrior",
+    specialization: "Fury",
+    region: "EU",
+    faction: "Alliance",
+    ruleset: "PvP",
+  });
+  await service.signup(member, eventId, {
+    characterId: character.id,
+    specialization: "Fury",
+    role: "damage",
+    acknowledge: true,
+  });
+  let event = await service.get(member, eventId);
+  const mine = event.signups.find((signup) => signup.isMine)!;
+  await service.manage(member, eventId, {
+    action: "admit",
+    signupId: mine.id,
+    status: "accepted",
+    version: event.version,
+  });
+  await page.reload();
+  const awardsButton = page.getByRole("button", {
+    name: "Manage SR awards for Barrow Browser",
+    exact: true,
+  });
+  await awardsButton.click();
+  const dialog = page.getByRole("dialog", {
+    name: "SR awards · Barrow Browser",
+  });
+  await expect(
+    dialog.getByText("Total allowance: 3 SR", { exact: true }),
+  ).toBeVisible();
+  await dialog.getByLabel("Consuming (+1 SR)", { exact: true }).check();
+  await dialog.getByLabel("Extra bonus SR", { exact: true }).fill("1");
+  await dialog
+    .getByLabel("Bonus reason", { exact: true })
+    .fill("Raid preparation");
+  await expect(
+    dialog.getByText("Total allowance: 5 SR", { exact: true }),
+  ).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Save SR awards", exact: true })
+    .click();
+  await expect(dialog).not.toBeVisible();
+  await expect(awardsButton).toBeEnabled();
+  await awardsButton.click();
+  await expect(
+    dialog.getByLabel("Consuming (+1 SR)", { exact: true }),
+  ).toBeChecked();
+  await expect(
+    dialog.getByLabel("Extra bonus SR", { exact: true }),
+  ).toHaveValue("1");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.goto(`/raids/${eventId}/reserves`);
+  await expect(
+    page.getByText("Known drops so far · 21 items.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(/Your allowance: 5 SR/)).toBeVisible();
+  const itemIcon = page
+    .locator('img[src*="/images/raids/items/forever/"]')
+    .first();
+  await expect(itemIcon).toBeVisible();
+  expect(
+    await itemIcon.evaluate(
+      (image) => (image as HTMLImageElement).naturalWidth,
+    ),
+  ).toBe(56);
+  await page.goto(`/raids/${eventId}`);
+  await page.getByRole("button", { name: "Edit event", exact: true }).click();
+  const editor = page.getByRole("region", { name: "Edit event", exact: true });
+  await editor.getByLabel("Automatically grant the consuming bonus (+1 SR) to everyone", { exact: true }).check();
+  await editor.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(editor).not.toBeVisible();
+  event = await service.get(member, eventId);
+  expect(event.reserveLimits?.autoConsumables).toBe(true);
+  await awardsButton.click();
+  await expect(dialog.getByLabel("Consuming (+1 SR)", { exact: true })).toBeChecked();
+  await expect(dialog.getByLabel("Consuming (+1 SR)", { exact: true })).toBeDisabled();
+  await expect(dialog.getByText("Total allowance: 5 SR", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await service.acknowledge(member, eventId, { acknowledge: true, policyChecksum: event.policyChecksum });
+  await page.goto(`/raids/${eventId}/reserves`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const add = page.getByRole("button", {
+    name: "Reserve Eskhandar's Pelt",
+    exact: true,
+  });
+  await add.click();
+  await page
+    .getByRole("button", { name: "Save reserves", exact: true })
+    .click();
+  await expect(
+    page.getByText("Soft reserves saved.", { exact: false }),
+  ).toBeVisible();
+  event = await service.get(member, eventId);
+  expect(event.signups[0].reserves).toEqual([18204]);
+  expect(
+    (
+      await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+        .analyze()
+    ).violations,
+  ).toEqual([]);
+  await smokeScreen(page, "barrow-softres-mobile");
+});
 test("Dedicated TBC loot UX: real icons, accessible stats, category HR, competition and mobile saving", async ({
   page,
   context,

@@ -230,6 +230,7 @@ model ForeverRaidDiscordMirror {
 }
 
 model ForeverRaidSignup {
+  reserveAwards Json?
   buildOptions Json?
   lootOverride Json?
   rosterDirectMessages Boolean @default(true)

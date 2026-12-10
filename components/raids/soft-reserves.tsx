@@ -24,6 +24,7 @@ import {
 import { participatingStatuses, type EventView } from "@/lib/raids/contracts";
 import { reservePolicyLabel, reserveQuota } from "@/lib/raids/loot-policy";
 import { EventCover } from "./event-cover";
+import { CatalogCoverage } from "./catalog-coverage";
 import { ItemInspection, RaidItemIcon } from "./item-inspection";
 import { CharacterPortrait } from "./character-picker";
 import { postRaid, useRaidClock } from "./client-data";
@@ -38,7 +39,7 @@ export function SoftReserves({
 }): React.JSX.Element {
   const router = useRouter();
   const mine = event.signups.find((signup) => signup.isMine);
-  const limit = reserveQuota(event, lootRole(mine));
+  const limit = reserveQuota(event, lootRole(mine), mine);
   const [items, setItems] = useState<number[]>(mine?.reserves ?? []);
   const [baseline, setBaseline] = useState<number[]>(mine?.reserves ?? []);
   const [search, setSearch] = useState("");
@@ -188,6 +189,8 @@ export function SoftReserves({
           Closes {event.reservesCloseLabel}
         </time>
       </div>
+      <CatalogCoverage catalog={event.catalog} />
+      {mine && <p className="fine-print">Your allowance: {limit} SR{mine.reserveAwards?.consumables || event.reserveLimits?.autoConsumables ? " · +1 for consuming" : ""}{mine.reserveAwards?.bonus ? ` · +${mine.reserveAwards.bonus} extra bonus` : ""}.</p>}
       <div
         className="raid-reserves-tabs"
         role="group"
@@ -254,7 +257,7 @@ export function SoftReserves({
                                     : "Awaiting approval"}
                             </small>
                           </span>
-                          <b>{signup.reserves.length} SR</b>
+                          <b>{signup.reserves.length}/{reserveQuota(event, lootRole(signup), signup)} SR</b>
                         </div>
                         <ul>
                           {[...new Set(signup.reserves)].map((id) => {

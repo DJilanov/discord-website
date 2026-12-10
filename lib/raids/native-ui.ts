@@ -275,7 +275,7 @@ export function renderNativePanel(
       description += `Roster audience: **${discordText(event.discord?.label || "Private test channel")}**. Your character, spec, role, availability and applicable reserves are shared with this event's audience.\n`;
       if (event.eventType === "raid" && state.attendance === "joining")
         description += event.catalog
-          ? `Loot: ${reserveQuota(event, state.role)} SR for your role; ${event.allowDuplicates ? "duplicates allowed" : "unique items only"}.\nHard reserves (${event.hardReserves.length}): ${hardReserveText(event)}\n`
+          ? `Loot: ${reserveQuota(event, state.role, mine ?? { isRaidLead: event.isOrganizer })} SR allowance; ${event.allowDuplicates ? "duplicates allowed" : "unique items only"}.\nHard reserves (${event.hardReserves.length}): ${hardReserveText(event)}\n`
           : "No soft-reserve pool configured.\n";
       if (
         mine &&
@@ -325,7 +325,7 @@ export function renderNativePanel(
     );
   } else if (state.mode === "reserves" && !draft.completed) {
     title = "My soft reserves";
-    const limit = reserveQuota(event, lootRole(mine));
+    const limit = reserveQuota(event, lootRole(mine), mine);
     const eligible = Boolean(
       event.eventType === "raid" &&
       event.catalog &&

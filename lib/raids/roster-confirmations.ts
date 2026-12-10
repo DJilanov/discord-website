@@ -22,7 +22,7 @@ import {
   type MemberIdentity,
 } from "./contracts";
 import { eventPolicyChecksum } from "./event-policy";
-import { reserveQuota } from "./loot-policy";
+import { reserveQuota, reserveSnapshotMetadata } from "./loot-policy";
 import { jsonChecksum } from "./json";
 import {
   amendmentSchema,
@@ -116,6 +116,7 @@ export function rosterOffer(
     leader: event.leaderName || event.organizer.displayName,
     description: event.description,
     policyChecksum: eventPolicyChecksum(event),
+    roleReserveLimit: reserveQuota({ reserveLimit: event.reserveLimit, reserveLimits: event.reserveLimits === null ? null : reserveLimitsSchema.parse(event.reserveLimits) }, lootRole({ ...signup, character: storedCharacterSchema.parse(signup.character) }), { isRaidLead: signup.memberId === event.organizerId }),
     reserveLimit: reserveQuota(
       {
         reserveLimit: event.reserveLimit,
@@ -125,6 +126,7 @@ export function rosterOffer(
             : reserveLimitsSchema.parse(event.reserveLimits),
       },
       lootRole({ ...signup, character: storedCharacterSchema.parse(signup.character) }),
+      { reserveAwards: signup.reserveAwards, isRaidLead: signup.memberId === event.organizerId },
     ),
     allowDuplicates: event.allowDuplicates,
     hardReserves: event.hardReserves,
@@ -134,9 +136,10 @@ export function rosterOffer(
 export function rosterTerms(offer: RosterOffer, guildId: string): string {
   const terms = Object.fromEntries(
     Object.entries(offer).filter(
-      ([key]) => !["partyIndex", "discordUrl", "title", "leader"].includes(key),
+      ([key]) => !["partyIndex", "discordUrl", "title", "leader", "roleReserveLimit"].includes(key),
     ),
   );
+  if (offer.roleReserveLimit !== undefined) terms.reserveLimit = offer.roleReserveLimit;
   return jsonChecksum({ ...terms, guildId });
 }
 export async function recordRosterChange(
@@ -952,6 +955,7 @@ export async function amendRoster(
             partyIndex: row.partyIndex,
             slotIndex: row.slotIndex,
             reserves: row.reserves,
+            ...reserveSnapshotMetadata({ reserveLimit: event.reserveLimit, reserveLimits: event.reserveLimits === null ? null : reserveLimitsSchema.parse(event.reserveLimits) }, lootRole({ ...row, character: storedCharacterSchema.parse(row.character) }), { reserveAwards: row.reserveAwards, isRaidLead: row.memberId === event.organizerId }),
             policyChecksum: row.policyChecksum,
             acknowledgedAt: row.acknowledgedAt?.toISOString() ?? null,
           })),

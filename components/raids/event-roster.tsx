@@ -41,6 +41,7 @@ import { CharacterPortrait, RoleIcon } from "./character-picker";
 import { SignupCharacterEditor } from "./signup-character-editor";
 import { ManualAttendanceButton } from "./manual-attendance-button";
 import { RemoveRosterButton } from "./remove-roster-button";
+import { ReserveAwardsButton } from "./reserve-awards-button";
 import { BuildAssignmentButton } from "./build-assignment-button";
 import { SignupBuildSummary } from "./signup-build-summary";
 import { offeredBuilds } from "@/lib/raids/signup-builds";
@@ -286,6 +287,7 @@ function SortableRosterEntry({
             </button>
           )}
           {canAdmit && <RemoveRosterButton event={event} signup={signup} disabled={busy} />}
+          {canAdmit && <ReserveAwardsButton event={event} signup={signup} disabled={busy} />}
         </div>
       )}
       {requirementAt(event.slotRequirements ?? [],{partyIndex:party.index,slotIndex:signup.slotIndex ?? 0}) && <SlotRequirementControl event={event} position={{partyIndex:party.index,slotIndex:signup.slotIndex ?? 0}} disabled={busy} editable={canAdmit} filled />}
@@ -563,6 +565,7 @@ function WaitingEntry({
         {event.isOrganizer && open && (
           <RemoveRosterButton event={event} signup={signup} disabled={busy} />
         )}
+        {event.isOrganizer && open && <ReserveAwardsButton event={event} signup={signup} disabled={busy} />}
         {event.isOrganizer &&
           open &&
           ["registered", "pending"].includes(signup.status) && (

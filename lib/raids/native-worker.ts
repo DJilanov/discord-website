@@ -130,6 +130,7 @@ async function ownSignup(
     record
       ? {
           id: record.id,
+          ...(record.reserveAwards !== null ? { reserveAwards: record.reserveAwards } : {}),
           characterId: record.characterId,
           character: record.character,
           role: record.role,
@@ -549,7 +550,7 @@ async function processInput(
       const mine = event.signups.find((signup) => signup.isMine);
       if (
         !event.catalog ||
-        !reserveQuota(event, lootRole(mine)) ||
+        !reserveQuota(event, lootRole(mine), mine) ||
         !mine ||
         !participatingStatuses.some((status) => status === mine.status)
       )
@@ -574,7 +575,7 @@ async function processInput(
             "This item is unavailable, hard-reserved or ineligible for your class.",
           );
         if (
-          state.itemIds.length >= reserveQuota(event, lootRole(mine)) ||
+          state.itemIds.length >= reserveQuota(event, lootRole(mine), mine) ||
           (!event.allowDuplicates && state.itemIds.includes(itemId))
         )
           throw new HttpError(
@@ -695,7 +696,7 @@ async function processInput(
         mine &&
         participatingStatuses.some((status) => status === mine.status) &&
         event.catalog &&
-        reserveQuota(event, lootRole(mine)) > 0 &&
+        reserveQuota(event, lootRole(mine), mine) > 0 &&
         Date.parse(event.reservesCloseAt) > Date.now();
       draft = await makeDraft(
         client,

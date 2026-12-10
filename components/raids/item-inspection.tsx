@@ -15,13 +15,14 @@ export function RaidItemIcon({
   game: RaidGame;
 }): React.JSX.Element {
   const [failed, setFailed] = useState(false);
+  const icon = item.details?.icon ?? item.icon;
   return (
     <span
-      className={`raid-item-icon raid-quality-${item.details?.quality ?? 1}`}
+      className={`raid-item-icon raid-quality-${item.details?.quality ?? item.quality ?? 1}`}
     >
-      {item.details && !failed ? (
+      {icon && !failed ? (
         <Image
-          src={`/images/raids/items/${game}/${item.details.icon}.jpg`}
+          src={`/images/raids/items/${game}/${icon}.jpg`}
           width={56}
           height={56}
           alt=""
@@ -38,7 +39,7 @@ function ItemFacts({ item }: { item: CatalogItem }): React.JSX.Element {
   return (
     <div className="raid-item-facts">
       <p
-        className={`raid-item-fact-name raid-quality-${item.details?.quality ?? 1}`}
+        className={`raid-item-fact-name raid-quality-${item.details?.quality ?? item.quality ?? 1}`}
       >
         {item.name}
       </p>

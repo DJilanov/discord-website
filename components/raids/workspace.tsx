@@ -2,6 +2,8 @@
 
 import { lootRole, type CombatBuild } from "@/lib/raids/signup-builds";
 import { BuildOptionsEditor } from "./build-options-editor";
+import { CatalogCoverage } from "./catalog-coverage";
+import { defaultRoleReserves } from "@/lib/raids/reserve-awards";
 import { specializationMatchesClass } from "@/lib/raids/specializations";
 
 import Link from "next/link";
@@ -711,8 +713,14 @@ export function CreateRaid({
         eventTypeDefinitions.raid.capacity,
     ),
   );
-  const [busy, setBusy] = useState(false),
+  const [requestBusy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [refreshing, startRefresh] = useTransition();
+  const [saved, setSaved] = useState(false);
+  const busy = requestBusy || refreshing || saved;
+  useEffect(() => {
+    if (saved && !refreshing) onSaved?.();
+  }, [saved, refreshing, onSaved]);
   const [requestKey, setRequestKey] = useState("");
   const [hardReserves, setHardReserves] = useState<number[]>(
     initialEvent?.hardReserves ?? [],
@@ -808,13 +816,15 @@ export function CreateRaid({
         assistantName: text(data, "assistantName"),
         catalogId: catalogId || null,
         reserveLimit: catalog
-          ? Math.max(...roles.map((role) => number(data, `sr-${role}`)))
+          ? Math.max(...roles.map((role) => number(data, `sr-${role}`)), number(data, "sr-lead"))
           : 0,
         reserveLimits: catalog
           ? {
               tank: number(data, "sr-tank"),
               healer: number(data, "sr-healer"),
               damage: number(data, "sr-damage"),
+              lead: number(data, "sr-lead"),
+              ...(data.has("autoConsumables") ? { autoConsumables: true } : {}),
             }
           : null,
         allowDuplicates: data.has("allowDuplicates"),
@@ -828,14 +838,16 @@ export function CreateRaid({
             (role) =>
               settings.reserveLimits?.[role] === initialEvent.reserveLimit,
           )
+          && settings.reserveLimits?.lead === initialEvent.reserveLimit
+          && !settings.reserveLimits?.autoConsumables
         )
           settings.reserveLimits = null;
         await postRaid(`/api/raids/${initialEvent.id}`, {
           operation: "manage",
           input: { action: "edit", version: initialEvent.version, settings },
         });
-        onSaved?.();
-        router.refresh();
+        setSaved(true);
+        startRefresh(() => router.refresh());
         return;
       }
       const result = z.object({ id: z.string() }).parse(
@@ -1172,6 +1184,7 @@ export function CreateRaid({
                         <option key={record.id} value={record.id}>
                           {record.raidName} &middot;{" "}
                           {record.checksum.slice(0, 8)}
+                          {record.coverage === "partial" ? " · Partial loot list" : ""}
                         </option>
                       ))}
                   </select>
@@ -1438,14 +1451,26 @@ export function CreateRaid({
                             defaultValue={
                               initialEvent?.catalog?.id === catalog.id
                                 ? reserveQuota(initialEvent, role)
-                                : 2
+                                : defaultRoleReserves[role]
                             }
                             required
                             disabled={busy}
                           />
                         </label>
                       ))}
+                      <label>
+                        Leader SR
+                        <input name="sr-lead" type="number" min={0} max={10}
+                          defaultValue={initialEvent?.catalog?.id === catalog.id ? (initialEvent.reserveLimits?.lead ?? initialEvent.reserveLimit) : defaultRoleReserves.lead}
+                          required disabled={busy} />
+                      </label>
                     </div>
+                    <p className="fine-print">Leaders use the higher of their role or leader allowance. Award +1 for consuming and extra bonuses from each player&apos;s SR awards button.</p>
+                    <label className="raid-check">
+                      <input type="checkbox" name="autoConsumables" defaultChecked={initialEvent?.catalog?.id === catalog.id && initialEvent.reserveLimits?.autoConsumables === true} disabled={busy} />
+                      Automatically grant the consuming bonus (+1 SR) to everyone
+                    </label>
+                    <p className="fine-print">When enabled, everyone gets the bonus once. Existing individual consuming awards do not add another +1.</p>
                   </fieldset>
                   <label className="raid-check">
                     <input
@@ -1560,6 +1585,7 @@ export function CreateRaid({
                       ? `${gameLabels[game]} client build ${catalog.clientBuild}`
                       : `Source-reported loot; not verified in the ${gameLabels[game]} client.`}
                   </p>
+                  <CatalogCoverage catalog={catalog} />
                 </>
               ) : (
                 eventType === "raid" && (
@@ -1701,7 +1727,7 @@ export function RaidDetail({
       if (
         options.chooseReserves &&
         event.catalog &&
-        reserveQuota(event, role) > 0
+        reserveQuota(event, role, mine ?? { isRaidLead: event.isOrganizer }) > 0
       ) {
         router.push(`/raids/${event.id}/reserves`);
         return true;
@@ -2270,7 +2296,7 @@ export function RaidDetail({
                       ? `${signupStatusLabel(attendance)} response saved. Your seat and soft reserves are released.`
                       : clearsReserves
                         ? "Signup saved. Select soft reserves again for your new character or specialization."
-                        : event.catalog && reserveQuota(event, role) > 0
+                        : event.catalog && reserveQuota(event, role, mine ?? { isRaidLead: event.isOrganizer }) > 0
                           ? "Signup saved. Choose your soft reserves."
                           : "Signup saved.",
                     { chooseReserves: attendance === "joining" },
@@ -2444,6 +2470,7 @@ export function RaidDetail({
           {event.eventType === "raid" && (
             <section className="raid-loot" id="soft-reserves">
               <h2>Soft reserves</h2>
+              <CatalogCoverage catalog={event.catalog} />
               <p className="fine-print">Close: {event.reservesCloseLabel}</p>
               {(event.status !== "open" ||
                 Date.parse(event.reservesCloseAt) <= now) && (
@@ -2455,7 +2482,7 @@ export function RaidDetail({
                 <>
                   <p className="raid-sr-count">
                     {mine?.reserves.length ?? 0}/
-                    {reserveQuota(event, lootRole(mine))} selected
+                    {reserveQuota(event, lootRole(mine), mine)} selected
                   </p>
                   <Link
                     className="button secondary"

@@ -9,10 +9,15 @@ import {
   amendRoster,
   manuallyConfirmRoster,
   reconcileRosterInvitations,
+  rosterEventInclude,
+  rosterOffer,
+  rosterTerms,
 } from "../lib/raids/roster-confirmations";
 import { rosterInteraction } from "../lib/raids/roster-confirmation-interactions";
 import { rosterControl } from "../lib/raids/roster-confirmation-ui";
 import { defaultPreparation } from "../lib/raids/roster-confirmation-contracts";
+import { defaultRoleReserves, noReserveAwards } from "../lib/raids/reserve-awards";
+import { reserveQuota } from "../lib/raids/loot-policy";
 import { syncPublishedRoster } from "../lib/raids/roster-sync";
 import {
   deliverRosterNotification,
@@ -321,7 +326,7 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
             filename.startsWith("035_") ||
             filename.startsWith("036_") ||
             filename.startsWith("038_") ||
-            filename.startsWith("039_") || filename.startsWith("042_") || filename.startsWith("043_") || filename.startsWith("044_")),
+            filename.startsWith("039_") || filename.startsWith("042_") || filename.startsWith("043_") || filename.startsWith("044_") || filename.startsWith("045_")),
       )
       .sort();
     for (const filename of migrations)
@@ -2203,6 +2208,282 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
         );
         assert.equal(acknowledged.policyChecksum, published.policyChecksum);
         assert.ok(acknowledged.acknowledgedAt);
+      },
+    );
+    await context.test(
+      "Barrow catalogs and personal SR awards enforce authorization, quotas, native saving and attendance compatibility",
+      async () => {
+        const raw: unknown = JSON.parse(
+          await readFile("content/raid-catalogs/forever/barrow-deeps.json", "utf8"),
+        );
+        const barrowId = await stageCatalog(raw, "local-test", database);
+        await reviewCatalog(
+          barrowId,
+          "local-test",
+          "published",
+          "Isolated Barrow source test",
+          database,
+        );
+        const eventId = await createEvent({
+          eventType: "raid",
+          raidName: "Barrow Deeps",
+          catalogId: barrowId,
+          reserveLimit: 3,
+          reserveLimits: defaultRoleReserves,
+        });
+        for (const member of [members[0], members[1]])
+          await act(member, await open(eventId, member), "confirm");
+        let event = await service.get(members[0], eventId);
+        assert.equal(event.catalog?.coverage, "partial");
+        assert.equal(event.catalog?.items.length, 21);
+        assert(
+          event.catalog.items.every((item) => item.icon && item.quality === 4),
+        );
+        const owner = event.signups.find((signup) => signup.isMine)!;
+        const target = event.signups.find((signup) => !signup.isMine)!;
+        assert.equal(reserveQuota(event, "damage", owner), 3);
+        assert.equal(reserveQuota(event, "damage", target), 2);
+        await edit(eventId, { reserveLimits: { ...defaultRoleReserves, autoConsumables: true } });
+        event = await service.get(members[0], eventId);
+        assert.equal(event.reserveLimits?.autoConsumables, true);
+        assert.equal(reserveQuota(event, "damage", target), 3);
+        assert.equal(reserveQuota(event, "damage", owner), 4);
+        await service.acknowledge(members[1], eventId, { acknowledge: true, policyChecksum: event.policyChecksum });
+        await service.reserves(members[1], eventId, { itemIds: event.catalog!.items.slice(0, 3).map((item) => item.itemId) });
+        await assert.rejects(edit(eventId, { reserveLimits: defaultRoleReserves }), /exceeds the new SR allowance/);
+        await service.reserves(members[1], eventId, { itemIds: [] });
+        await edit(eventId, { reserveLimits: defaultRoleReserves });
+        event = await service.get(members[0], eventId);
+        const extra = {
+          ...noReserveAwards,
+          consumables: true,
+          bonus: 1,
+          note: "Extra raid preparation",
+        };
+        const manage = (awards = extra, clearReserves = false) => ({
+          action: "set_reserve_awards",
+          version: event.version,
+          signupId: target.id,
+          awards,
+          clearReserves,
+        });
+        await assert.rejects(
+          service.manage(members[1], eventId, manage()),
+          /organizer/,
+        );
+        await assert.rejects(
+          service.manage(members[0], eventId, {
+            ...manage(),
+            version: event.version - 1,
+          }),
+          /roster changed/,
+        );
+        await assert.rejects(
+          service.manage(members[0], eventId, { ...manage(), signupId: "foreign" }),
+          /signup not found/i,
+        );
+        const profile = await database.foreverCharacter.findUniqueOrThrow({
+          where: {
+            id: (
+              await database.foreverRaidSignup.findUniqueOrThrow({
+                where: { id: target.id },
+              })
+            ).characterId,
+          },
+        });
+        await database.foreverRaidEvent.update({
+          where: { id: eventId },
+          data: { reservesCloseAt: new Date(0) },
+        });
+        event = await service.get(members[0], eventId);
+        await assert.rejects(
+          service.manage(members[0], eventId, manage()),
+          /soft reserves are open/,
+        );
+        await database.foreverRaidEvent.update({
+          where: { id: eventId },
+          data: { reservesCloseAt: new Date(Date.parse(event.startsAt) - 3600000) },
+        });
+        event = await service.get(members[0], eventId);
+        await publishRoster(
+          members[0],
+          eventId,
+          {
+            requestKey: randomUUID(),
+            version: event.version,
+            deadline: new Date(Date.parse(event.startsAt) - 3600000).toISOString(),
+            preparation: defaultPreparation(event.raidName, event.game),
+          },
+          database,
+        );
+        const invitations = (await rosterDashboard(members[0], eventId, database))
+          .invitations;
+        for (const invitation of invitations)
+          await replyToRoster(
+            invitation.signupId === target.id
+              ? members[1].discordId
+              : members[0].discordId,
+            {
+              requestKey: randomUUID(),
+              invitationId: invitation.id,
+              version: invitation.version,
+              choice: "confirmed",
+              reason: "",
+            },
+            database,
+            async () => "member",
+          );
+        const oldInvitation =
+          await database.foreverRaidRosterInvitation.findUniqueOrThrow({
+            where: { eventId_signupId: { eventId, signupId: target.id } },
+          });
+        event = await service.get(members[0], eventId);
+        await service.manage(members[0], eventId, manage());
+        event = await service.get(members[0], eventId);
+        const rewarded = event.signups.find((signup) => signup.id === target.id)!;
+        assert.deepEqual(rewarded.reserveAwards, extra);
+        assert.equal(reserveQuota(event, "damage", rewarded), 4);
+        assert.equal(
+          event.signups.find((signup) => signup.id === owner.id)!.reserveAwards,
+          null,
+        );
+        const unchangedVersion = event.version;
+        await service.manage(members[0], eventId, manage());
+        assert.equal(
+          (await service.get(members[0], eventId)).version,
+          unchangedVersion,
+        );
+        const available = event
+          .catalog!.items.slice(0, 5)
+          .map((item) => item.itemId);
+        await assert.rejects(
+          service.reserves(members[1], eventId, { itemIds: available }),
+          /quota/,
+        );
+        let panel = await open(eventId, members[1], "reserves");
+        for (const item of available.slice(0, 4))
+          panel = await act(members[1], panel, "add", String(item));
+        await act(members[1], panel, "save");
+        const saved = await database.foreverRaidSignup.findUniqueOrThrow({
+          where: { id: target.id },
+        });
+        assert.deepEqual(saved.reserves, available.slice(0, 4));
+        assert.deepEqual(
+          await database.foreverCharacter.findUniqueOrThrow({
+            where: { id: profile.id },
+          }),
+          profile,
+        );
+        await syncPublishedRoster(eventId, database);
+        await reconcileRosterInvitations(database, { eventId });
+        const currentInvitation =
+          await database.foreverRaidRosterInvitation.findUniqueOrThrow({
+            where: { id: oldInvitation.id },
+          });
+        assert.equal(currentInvitation.state, "confirmed");
+        assert.equal(currentInvitation.version, oldInvitation.version);
+        assert.equal(currentInvitation.termsHash, oldInvitation.termsHash);
+        assert.equal(
+          z.object({ reserveLimit: z.number() }).parse(currentInvitation.offer)
+            .reserveLimit,
+          4,
+        );
+        event = await service.get(members[0], eventId);
+        await assert.rejects(
+          service.manage(members[0], eventId, manage(noReserveAwards)),
+          /more saved SRs/,
+        );
+        assert.deepEqual(
+          (
+            await database.foreverRaidSignup.findUniqueOrThrow({
+              where: { id: target.id },
+            })
+          ).reserves,
+          saved.reserves,
+        );
+        await service.manage(members[0], eventId, manage(noReserveAwards, true));
+        assert.deepEqual(
+          (
+            await database.foreverRaidSignup.findUniqueOrThrow({
+              where: { id: target.id },
+            })
+          ).reserves,
+          [],
+        );
+        event = await service.get(members[0], eventId);
+        const ready = await database.foreverRaidEvent.findUniqueOrThrow({
+          where: { id: eventId },
+          include: rosterEventInclude,
+        });
+        for (const signup of ready.signups.filter(
+          (row) => row.status === "accepted",
+        )) {
+          const invitation =
+            await database.foreverRaidRosterInvitation.findUniqueOrThrow({
+              where: { eventId_signupId: { eventId, signupId: signup.id } },
+            });
+          const offer = rosterOffer(ready, signup);
+          assert.equal(invitation.state, "confirmed");
+          assert.equal(
+            invitation.termsHash,
+            rosterTerms(offer, invitation.guildId),
+            "Granting and removing individual bonuses preserves confirmed terms",
+          );
+        }
+        await service.manage(members[0], eventId, {
+          action: "lock",
+          version: event.version,
+        });
+        const snapshot = await database.foreverRaidLootSnapshot.findUniqueOrThrow({
+          where: { eventId },
+        });
+        const pinned = z
+          .object({
+            roster: z.array(
+              z.object({
+                signupId: z.string(),
+                reserveAllowance: z.number(),
+                isRaidLead: z.boolean(),
+              }),
+            ),
+          })
+          .parse(snapshot.payload);
+        assert.equal(
+          pinned.roster.find((signup) => signup.signupId === owner.id)
+            ?.reserveAllowance,
+          3,
+        );
+        assert.equal(
+          pinned.roster.find((signup) => signup.signupId === owner.id)?.isRaidLead,
+          true,
+        );
+        assert.equal(
+          pinned.roster.find((signup) => signup.signupId === target.id)
+            ?.reserveAllowance,
+          2,
+        );
+        event = await service.get(members[0], eventId);
+        await assert.rejects(
+          service.manage(members[0], eventId, manage()),
+          /locked/,
+        );
+        assert.deepEqual(
+          await database.foreverRaidLootSnapshot.findUniqueOrThrow({
+            where: { eventId },
+          }),
+          snapshot,
+        );
+        assert.equal(
+          await database.foreverRaidAudit.count({
+            where: { eventId, action: "reserve_awards_updated" },
+          }),
+          2,
+        );
+        const ids = invitations.map((invitation) => invitation.id);
+        await database.foreverRaidNotification.updateMany({
+          where: { invitationId: { in: ids }, status: "pending" },
+          data: { status: "cancelled" },
+        });
       },
     );
     await context.test("Flexible signup assignments preserve preferences and enforce loot agreement and confirmation revisions", async () => {

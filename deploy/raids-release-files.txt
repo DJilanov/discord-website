@@ -12,6 +12,7 @@ app/api/raids/
 components/raids/
 content/raid-discord-emojis.json
 content/raid-catalogs/tbc/
+content/raid-catalogs/forever/
 content/raid-items/
 lib/raids/
 lib/member-auth.ts
@@ -61,6 +62,11 @@ scripts/raids-enable-beta.ts
 scripts/raids-repost.ts
 scripts/raids-mirror.ts
 scripts/raids-loot-import.ts
+scripts/raid-forever-source.ts
+scripts/raids-barrow-catalog.ts
+scripts/raid-community-source.ts
+scripts/raid-hyjal-source.ts
+scripts/raids-community-catalog.ts
 scripts/raids-discord-worker.ts
 scripts/raids-discord-emojis.ts
 scripts/raids-item-details.ts
@@ -70,6 +76,7 @@ scripts/raid-item-import.tsconfig.json
 scripts/publish-tbc-catalogs.ts
 scripts/bootstrap-raids-production.ts
 scripts/transfer-raid-pilot.ts
+prisma/migrations/045_raid_reserve_awards.sql
 deploy/raids-grants.sql
 deploy/raids.ecosystem.config.cjs
 deploy/raids-release-files.txt

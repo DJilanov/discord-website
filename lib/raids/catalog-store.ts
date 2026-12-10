@@ -82,6 +82,7 @@ export async function publishedCatalogs(
       checksum: record.checksum,
       sourcePatch: bundle.sourcePatch,
       clientBuild: bundle.clientBuild,
+      coverage: bundle.coverage,
       items: enrichCatalogItems(bundle.game, bundle.items),
     };
   });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_SAVED_RESERVES } from "./reserve-awards";
 import { combatBuildSchema } from "./signup-builds";
 import { classes, specializationNames } from "./specializations";
 import { signupRoles, rosterStatuses, attendanceChoices } from "./contracts";
@@ -131,7 +132,7 @@ export const nativeStateSchema = z.object({
   assignmentBuild: combatBuildSchema.nullable().default(null),
   rememberBuilds: z.boolean().default(false),
   attendance: z.enum(attendanceChoices).default("joining"),
-  itemIds: z.array(z.number().int().positive()).max(10).default([]),
+  itemIds: z.array(z.number().int().positive()).max(MAX_SAVED_RESERVES).default([]),
   query: z.string().max(100).default(""),
   grouping: z.enum(["class", "role"]).default("class"),
   filter: z.enum(rosterStatuses).default("accepted"),

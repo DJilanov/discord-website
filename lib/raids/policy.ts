@@ -45,7 +45,7 @@ export function validateEvent(
     input.reserveLimits &&
     (!input.catalogId ||
       input.eventType !== "raid" ||
-      input.reserveLimit !== Math.max(...Object.values(input.reserveLimits)))
+      input.reserveLimit !== Math.max(input.reserveLimits.tank, input.reserveLimits.healer, input.reserveLimits.damage, input.reserveLimits.lead ?? 0))
   )
     throw new HttpError(
       400,

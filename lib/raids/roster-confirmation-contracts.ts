@@ -81,6 +81,7 @@ export const offerSchema = z.object({
   description: z.string(),
   policyChecksum: z.string(),
   reserveLimit: z.number().int(),
+  roleReserveLimit: z.number().int().optional(),
   allowDuplicates: z.boolean(),
   hardReserves: z.array(z.number()),
   discordUrl: safeUrl,

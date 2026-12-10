@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_SAVED_RESERVES, reserveAwardsSchema, type ReserveAwards } from "./reserve-awards";
 import {
   classes,
   specializationMatchesClass,
@@ -33,6 +34,8 @@ export const reserveLimitsSchema = z
     tank: z.number().int().min(0).max(10),
     healer: z.number().int().min(0).max(10),
     damage: z.number().int().min(0).max(10),
+    lead: z.number().int().min(0).max(10).optional(),
+    autoConsumables: z.boolean().optional(),
   })
   .strict();
 export type ReserveLimits = z.infer<typeof reserveLimitsSchema>;
@@ -209,7 +212,7 @@ export const signupSchema = z
   })
   .strict();
 export const reservesSchema = z
-  .object({ itemIds: z.array(z.number().int().positive()).max(10) })
+  .object({ itemIds: z.array(z.number().int().positive()).max(MAX_SAVED_RESERVES) })
   .strict();
 export const policyAcknowledgementSchema = z
   .object({
@@ -235,6 +238,13 @@ export const signupCharacterUpdateSchema = z
 export type SignupCharacterUpdate = z.infer<typeof signupCharacterUpdateSchema>;
 
 export const eventActionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("set_reserve_awards"),
+    version: z.number().int().positive(),
+    signupId: z.string().min(1).max(100),
+    awards: reserveAwardsSchema,
+    clearReserves: z.boolean().default(false),
+  }).strict(),
   z.object({
     action: z.literal("remove_from_roster"),
     version: z.number().int().positive(),
@@ -332,6 +342,8 @@ export interface CharacterView extends StoredCharacter {
 }
 export interface CatalogItem {
   details?: ItemDetails;
+  icon?: string;
+  quality?: number;
   itemId: number;
   name: string;
   sourceUrl: string;
@@ -347,9 +359,12 @@ export interface CatalogView {
   checksum: string;
   sourcePatch: string | null;
   clientBuild: string | null;
+  coverage?: "partial" | "complete";
   items: CatalogItem[];
 }
 export interface SignupView {
+  reserveAwards?: ReserveAwards | null;
+  isRaidLead?: boolean;
   buildOptions?: BuildOptions | null;
   lootOverride?: LootOverride | null;
   discord?: {

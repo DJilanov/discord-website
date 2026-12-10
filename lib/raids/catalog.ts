@@ -4,6 +4,15 @@ import { classes, type CatalogItem } from "./contracts";
 import { HttpError } from "@/lib/security";
 import { gameLabels, type RaidGame } from "./games";
 
+export const communityRaidSources = {
+  "Hyjal Summit": "https://wowforeverbis.com/raids/hyjal-summit/",
+  "Onyxia's Lair": "https://wowforeverbis.com/raids/onyxias-lair/",
+} as const;
+
+export function isForeverCommunityRaidUrl(value: string): boolean {
+  return Object.values(communityRaidSources).some((url) => url === value);
+}
+
 export function isForeverWowheadUrl(
   value: string,
   resource: "item" | "guide",
@@ -16,6 +25,8 @@ export function isGameWowheadUrl(
   resource: "item" | "guide",
 ): boolean {
   try {
+    if (/[\\%]/.test(value) || /\/\.{1,2}(?:\/|[?#]|$)/.test(value))
+      return false;
     const url = new URL(value);
     if (
       url.protocol !== "https:" ||
@@ -31,7 +42,9 @@ export function isGameWowheadUrl(
       ? new RegExp(`^/${game}/item=[1-9]\\d*(?:/[a-z0-9-]+)?$`).test(
           url.pathname,
         )
-      : new RegExp(`^/${game}/guide/[a-z0-9-]+$`).test(url.pathname);
+      : new RegExp(`^/${game}/guide/[a-z0-9-]+(?:/[a-z0-9-]+){0,7}$`).test(
+          url.pathname,
+        );
   } catch {
     return false;
   }
@@ -41,6 +54,11 @@ function itemSchema(game: RaidGame) {
     .object({
       itemId: z.number().int().positive().max(2147483647),
       name: z.string().trim().min(1).max(150),
+      icon: z
+        .string()
+        .regex(/^[a-z0-9_]{1,120}$/)
+        .optional(),
+      quality: z.number().int().min(0).max(7).optional(),
       sourceUrl: z
         .string()
         .max(500)
@@ -75,7 +93,10 @@ function bundleSchema<G extends RaidGame>(game: G) {
     .object({
       schema:
         game === "forever"
-          ? z.literal("forever-wowhead-loot-candidates.v1")
+          ? z.enum([
+              "forever-wowhead-loot-candidates.v1",
+              "forever-community-loot-candidates.v1",
+            ])
           : z.enum([
               "tbc-wowhead-loot-candidates.v1",
               "tbc-atlasloot-loot-candidates.v1",
@@ -88,6 +109,7 @@ function bundleSchema<G extends RaidGame>(game: G) {
         .refine(
           (value) =>
             isGameWowheadUrl(value, game, "guide") ||
+            (game === "forever" && isForeverCommunityRaidUrl(value)) ||
             (game === "tbc" &&
               value ===
                 "https://www.curseforge.com/wow/addons/atlas-loot-revival/files/8963708"),
@@ -98,6 +120,16 @@ function bundleSchema<G extends RaidGame>(game: G) {
       availability: z.enum(["confirmed", "unreleased", "unknown"]),
       coverage: z.enum(["partial", "complete"]),
       capturedAt: z.iso.datetime({ offset: true }),
+      supportingSourceUrls: z
+        .array(
+          z
+            .string()
+            .max(500)
+            .refine((value) => isGameWowheadUrl(value, game, "guide")),
+        )
+        .min(1)
+        .max(5)
+        .optional(),
       authorizedSource: z.literal(true),
       provenance: z
         .object({
@@ -115,12 +147,22 @@ function bundleSchema<G extends RaidGame>(game: G) {
     .strict()
     .superRefine((bundle, context) => {
       const atlas = bundle.schema === "tbc-atlasloot-loot-candidates.v1";
+      const community =
+        bundle.schema === "forever-community-loot-candidates.v1";
       if (
         atlas
           ? !bundle.provenance ||
             bundle.raidSourceUrl !== bundle.provenance.fileUrl
-          : bundle.provenance ||
-            !isGameWowheadUrl(bundle.raidSourceUrl, game, "guide")
+          : community
+            ? bundle.provenance ||
+              !Object.entries(communityRaidSources).some(
+                ([raidName, url]) =>
+                  bundle.raidName === raidName && bundle.raidSourceUrl === url,
+              ) ||
+              bundle.coverage !== "partial" ||
+              bundle.items.some((item) => item.evidence !== "source_reported")
+            : bundle.provenance ||
+              !isGameWowheadUrl(bundle.raidSourceUrl, game, "guide")
       )
         context.addIssue({
           code: "custom",

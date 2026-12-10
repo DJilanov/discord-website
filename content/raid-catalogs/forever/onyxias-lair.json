@@ -1,0 +1,224 @@
+{
+  "schema": "forever-community-loot-candidates.v1",
+  "game": "forever",
+  "raidName": "Onyxia's Lair",
+  "raidSourceUrl": "https://wowforeverbis.com/raids/onyxias-lair/",
+  "sourcePatch": null,
+  "clientBuild": null,
+  "availability": "confirmed",
+  "coverage": "partial",
+  "capturedAt": "2026-12-10T15:00:57.784916+00:00",
+  "authorizedSource": true,
+  "items": [
+    {
+      "itemId": 17064,
+      "name": "Shard of the Scale",
+      "icon": "inv_misc_monsterscales_15",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=17064",
+      "lootSource": "Onyxia",
+      "kind": "boss",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage",
+        "Paladin",
+        "Priest",
+        "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 17068,
+      "name": "Deathbringer",
+      "icon": "inv_axe_09",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=17068",
+      "lootSource": "Onyxia",
+      "kind": "boss",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage",
+        "Paladin",
+        "Priest",
+        "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 17075,
+      "name": "Vis'kag the Bloodletter",
+      "icon": "inv_sword_18",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=17075",
+      "lootSource": "Onyxia",
+      "kind": "boss",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage",
+        "Paladin",
+        "Priest",
+        "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 228166,
+      "name": "Key to the Kingdom",
+      "icon": "inv_misc_key_15",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=228166",
+      "lootSource": "Onyxia",
+      "kind": "boss",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage",
+        "Paladin",
+        "Priest",
+        "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 278548,
+      "name": "Sash of the Broodmother",
+      "icon": "inv_belt_30",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=278548",
+      "lootSource": "Onyxia",
+      "kind": "boss",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage",
+        "Paladin",
+        "Priest",
+        "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 278549,
+      "name": "Bracers of Royal Authority",
+      "icon": "inv_bracer_14",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=278549",
+      "lootSource": "Onyxia",
+      "kind": "boss",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage",
+        "Paladin",
+        "Priest",
+        "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 278550,
+      "name": "Regent's Veil",
+      "icon": "inv_cape_plate_raidpaladinhyjalc60_d_01",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=278550",
+      "lootSource": "Onyxia",
+      "kind": "boss",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage",
+        "Paladin",
+        "Priest",
+        "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 278551,
+      "name": "Matron's Call",
+      "icon": "inv_mace_08",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=278551",
+      "lootSource": "Onyxia",
+      "kind": "boss",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage",
+        "Paladin",
+        "Priest",
+        "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 278552,
+      "name": "Grips of Influence",
+      "icon": "inv_glove_leather_skybornec60_b_02",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=278552",
+      "lootSource": "Onyxia",
+      "kind": "boss",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage",
+        "Paladin",
+        "Priest",
+        "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 278553,
+      "name": "Prestor's Stride",
+      "icon": "inv_pant_mail_raidshamanhyjalc60_d_01",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=278553",
+      "lootSource": "Onyxia",
+      "kind": "boss",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage",
+        "Paladin",
+        "Priest",
+        "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    }
+  ]
+}
