@@ -8,6 +8,10 @@ table. [Research, provenance and refresh commands](../../../docs/forever-raid-so
 describe each source and known gaps. Community relationships have their own
 source schema and cannot claim client verification or complete coverage.
 
+All 116 listed items now have separately imported Forever tooltip/stat records;
+see [item stats and rule-review update](../../../docs/forever-softres-review-and-stats-2026-12-10.md).
+Partial coverage describes undiscovered drops, not missing stats for listed items.
+
 `barrow-deeps.json` is a source-reported, partial Barrow Deeps catalog containing
 21 unique items: 18 boss drops across five encounters and three trash drops.
 It comes from the explicit boss/trash tables in

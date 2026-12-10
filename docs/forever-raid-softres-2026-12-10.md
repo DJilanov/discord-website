@@ -2,6 +2,8 @@
 
 Status: deployed and live, December 10, 2026 at 15:28 UTC.
 
+Follow-up: [same-page rule acceptance and stats for every listed item](forever-softres-review-and-stats-2026-12-10.md).
+
 ## Scope and policy
 
 Release the Barrow Deeps player-award work together with researched Hyjal Summit

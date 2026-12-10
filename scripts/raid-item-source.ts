@@ -73,7 +73,7 @@ export function readRaidItemXml(
       flush();
       return;
     }
-    if (node.name === "table") flush();
+    if (node.name === "table" || node.name === "div") flush();
     const classes = (node.attribs.class || "").split(/\s+/);
     const nextTone = classes.includes("q2")
       ? "effect"

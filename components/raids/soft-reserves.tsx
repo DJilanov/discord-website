@@ -25,6 +25,7 @@ import { participatingStatuses, type EventView } from "@/lib/raids/contracts";
 import { reservePolicyLabel, reserveQuota } from "@/lib/raids/loot-policy";
 import { EventCover } from "./event-cover";
 import { CatalogCoverage } from "./catalog-coverage";
+import { ReservePolicyReview } from "./reserve-policy-review";
 import { ItemInspection, RaidItemIcon } from "./item-inspection";
 import { CharacterPortrait } from "./character-picker";
 import { postRaid, useRaidClock } from "./client-data";
@@ -190,6 +191,7 @@ export function SoftReserves({
         </time>
       </div>
       <CatalogCoverage catalog={event.catalog} />
+      {event.catalog && reservesOpen && mine?.needsAcknowledgement && participatingStatuses.some((status) => status === mine.status) && limit > 0 && <ReservePolicyReview key={event.policyChecksum} event={event} />}
       {mine && <p className="fine-print">Your allowance: {limit} SR{mine.reserveAwards?.consumables || event.reserveLimits?.autoConsumables ? " · +1 for consuming" : ""}{mine.reserveAwards?.bonus ? ` · +${mine.reserveAwards.bonus} extra bonus` : ""}.</p>}
       <div
         className="raid-reserves-tabs"
@@ -582,10 +584,7 @@ export function SoftReserves({
               </p>
             ) : mine.needsAcknowledgement ? (
               <p className="raid-notice">
-                The organizer changed the loot rules.{" "}
-                <Link href={`/raids/${event.id}#my-signup`}>
-                  Review updated rules
-                </Link>
+                Accept the loot rules above to choose items.
               </p>
             ) : null}
             <ul className="raid-reserve-selected">
@@ -665,7 +664,7 @@ export function SoftReserves({
           </aside>
         </div>
       )}
-      {event.catalog && (
+      {event.catalog && canChoose && (
         <div className="raid-reserve-mobile-save">
           <span>
             <strong>

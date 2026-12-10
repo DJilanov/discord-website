@@ -3506,13 +3506,39 @@ test("Barrow SoftRes uses role defaults, real icons and reusable player award co
   await expect(dialog.getByLabel("Consuming (+1 SR)", { exact: true })).toBeDisabled();
   await expect(dialog.getByText("Total allowance: 5 SR", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  await service.acknowledge(member, eventId, { acknowledge: true, policyChecksum: event.policyChecksum });
   await page.goto(`/raids/${eventId}/reserves`);
   await page.setViewportSize({ width: 390, height: 844 });
   const add = page.getByRole("button", {
     name: "Reserve Eskhandar's Pelt",
     exact: true,
   });
+  await expect(add).toBeDisabled();
+  const review = page.getByRole("region", { name: "Review loot rules to choose your items", exact: true });
+  await expect(review).toBeVisible();
+  await expect(page.locator(".raid-reserve-mobile-save")).toHaveCount(0);
+  const acceptRules = review.getByRole("button", { name: "Accept rules and choose loot", exact: true });
+  await expect(acceptRules).toBeDisabled();
+  await review.screenshot({ path: "artifacts/softres-inline-review-mobile.png" });
+  await review.getByLabel("I have read and accept these loot rules.", { exact: true }).check();
+  await db.foreverRaidEvent.update({ where: { id: eventId }, data: { description: "Updated preparation and loot rules for the isolated review test", version: { increment: 1 } } });
+  await acceptRules.click();
+  await expect(review.getByRole("alert")).toContainText("Event rules changed again");
+  await expect(add).toBeDisabled();
+  await review.getByRole("button", { name: "Reload current rules", exact: true }).click();
+  await expect(review.getByLabel("I have read and accept these loot rules.", { exact: true })).not.toBeChecked();
+  await review.getByLabel("I have read and accept these loot rules.", { exact: true }).check();
+  await acceptRules.click();
+  await expect(review).not.toBeVisible();
+  await expect(add).toBeEnabled();
+  await expect(page.locator(".raid-reserve-mobile-save")).toBeVisible();
+  event = await service.get(member, eventId);
+  expect(event.signups.find((signup) => signup.isMine)?.needsAcknowledgement).toBe(false);
+  await page.getByRole("button", { name: "Inspect Eskhandar's Pelt", exact: true }).click();
+  const itemDetails = page.getByRole("dialog", { name: "Item details", exact: true });
+  await expect(itemDetails).not.toContainText("Item stats have not been imported");
+  await expect(itemDetails).toContainText("Requires Level");
+  await itemDetails.screenshot({ path: "artifacts/softres-forever-item-stats-mobile.png" });
+  await itemDetails.getByRole("button", { name: "Close item details", exact: true }).click();
   await add.click();
   await page
     .getByRole("button", { name: "Save reserves", exact: true })
