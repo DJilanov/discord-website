@@ -1,5 +1,7 @@
 # SoftRes rule review and complete imported item stats
 
+
+Follow-up: [tier tokens, faction-specific Head of Onyxia, direct HR editing and attendance correction](forever-tier-tokens-and-attendance-2026-12-10.md).
 Status: deployed and verified on December 10, 2026. Application commit: `a9ac6ef`.
 
 ## Rule acceptance
