@@ -7,7 +7,7 @@
   "clientBuild": null,
   "availability": "confirmed",
   "coverage": "partial",
-  "capturedAt": "2026-12-10T15:00:57.526841+00:00",
+  "capturedAt": "2026-12-10T16:35:00.000Z",
   "supportingSourceUrls": [
     "https://www.wowhead.com/forever/guide/raids/hyjal-summit/rewards-loot-item-levels"
   ],
@@ -1687,6 +1687,141 @@
         "Paladin",
         "Priest",
         "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 279024,
+      "name": "Corrupted Chestguard of the Warden",
+      "icon": "inv_chest_chain_03",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=279024",
+      "lootSource": "The Wild King",
+      "kind": "token",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 279025,
+      "name": "Corrupted Chestguard of the Sentinel",
+      "icon": "inv_chest_chain_03",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=279025",
+      "lootSource": "The Wild King",
+      "kind": "token",
+      "classes": [
+        "Paladin",
+        "Priest",
+        "Rogue"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 279026,
+      "name": "Corrupted Chestguard of the Harbinger",
+      "icon": "inv_chest_chain_03",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=279026",
+      "lootSource": "The Wild King",
+      "kind": "token",
+      "classes": [
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 279028,
+      "name": "Corrupted Pauldrons of the Warden",
+      "icon": "inv_shoulder_22",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=279028",
+      "lootSource": "Kathris the Haunted",
+      "kind": "token",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 279029,
+      "name": "Corrupted Pauldrons of the Sentinel",
+      "icon": "inv_shoulder_22",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=279029",
+      "lootSource": "Kathris the Haunted",
+      "kind": "token",
+      "classes": [
+        "Paladin",
+        "Priest",
+        "Rogue"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 279030,
+      "name": "Corrupted Pauldrons of the Harbinger",
+      "icon": "inv_shoulder_22",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=279030",
+      "lootSource": "Kathris the Haunted",
+      "kind": "token",
+      "classes": [
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 279040,
+      "name": "Corrupted Boots of the Warden",
+      "icon": "inv_boots_plate_04",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=279040",
+      "lootSource": "Tracker Stillwind",
+      "kind": "token",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 279041,
+      "name": "Corrupted Boots of the Sentinel",
+      "icon": "inv_boots_plate_04",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=279041",
+      "lootSource": "Tracker Stillwind",
+      "kind": "token",
+      "classes": [
+        "Paladin",
+        "Priest",
+        "Rogue"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 279042,
+      "name": "Corrupted Boots of the Harbinger",
+      "icon": "inv_boots_plate_04",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=279042",
+      "lootSource": "Tracker Stillwind",
+      "kind": "token",
+      "classes": [
         "Shaman",
         "Warlock",
         "Warrior"

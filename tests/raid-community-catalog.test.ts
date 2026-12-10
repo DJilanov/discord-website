@@ -116,8 +116,8 @@ test("Hyjal supplements read literal markup without executing scripts and reject
 
 test("Reviewed Hyjal and Onyxia catalogs retain real source identities and local icons", async () => {
   for (const [file, count, raidName] of [
-    ["hyjal-summit", 85, "Hyjal Summit"],
-    ["onyxias-lair", 10, "Onyxia's Lair"],
+    ["hyjal-summit", 94, "Hyjal Summit"],
+    ["onyxias-lair", 15, "Onyxia's Lair"],
   ] as const) {
     const raw: unknown = JSON.parse(
       await readFile(`content/raid-catalogs/forever/${file}.json`, "utf8"),

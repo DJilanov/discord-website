@@ -2215,8 +2215,8 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
       "All reviewed Forever catalogs publish in PostgreSQL and preserve the edition and source constraints",
       async () => {
         for (const [file, count] of [
-          ["hyjal-summit", 85],
-          ["onyxias-lair", 10],
+          ["hyjal-summit", 94],
+          ["onyxias-lair", 14],
         ] as const) {
           const raw: unknown = JSON.parse(
             await readFile(`content/raid-catalogs/forever/${file}.json`, "utf8"),
@@ -2263,6 +2263,81 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
         }
       },
     );
+    await context.test("A decline or loot-only edit never renews unchanged players' attendance", async () => {
+      const eventId = await createEvent({ eventType: "raid", admission: "open", catalogId, raidName: raidCatalogFixture.raidName, reserveLimit: 1, hardReserves: [900002] });
+      for (const member of [members[0], members[1]]) {
+        await act(member, await open(eventId, member), "confirm");
+        const event = await service.get(members[0], eventId);
+        const signup = event.signups.find((row) => row.character.name.includes(member === members[0] ? "Alpha" : "Bravo"))!;
+        await service.manage(members[0], eventId, { action: "admit", signupId: signup.id, status: "accepted", version: event.version });
+      }
+      let event = await service.get(members[0], eventId);
+      await publishRoster(members[0], eventId, { requestKey: randomUUID(), version: event.version, deadline: new Date(Date.parse(event.startsAt) - 3600000).toISOString(), preparation: defaultPreparation(event.raidName, event.game) }, database);
+      const invitations = await database.foreverRaidRosterInvitation.findMany({ where: { eventId } });
+      for (const invitation of invitations) await replyToRoster(invitation.discordId, { requestKey: randomUUID(), invitationId: invitation.id, version: invitation.version, choice: "confirmed", reason: "" }, database, async () => "member");
+      const leaving = invitations.find((row) => row.discordId === members[1].discordId)!;
+      const staying = invitations.find((row) => row.discordId === members[0].discordId)!;
+      await replyToRoster(leaving.discordId, { requestKey: randomUUID(), invitationId: leaving.id, version: leaving.version, choice: "declined", reason: "Cannot attend" }, database, async () => "member");
+      assert.equal(await syncPublishedRoster(eventId, database), 0);
+      const before = await database.foreverRaidRosterInvitation.findUniqueOrThrow({ where: { id: staying.id } });
+      const signupBefore = await database.foreverRaidSignup.findUniqueOrThrow({ where: { id: staying.signupId } });
+      event = await service.get(members[0], eventId);
+      await service.manage(members[0], eventId, { action: "set_hard_reserves", version: event.version, itemIds: [] });
+      assert.equal(await syncPublishedRoster(eventId, database), 0);
+      await reconcileRosterInvitations(database, { eventId });
+      const after = await database.foreverRaidRosterInvitation.findUniqueOrThrow({ where: { id: staying.id } });
+      assert.equal(after.state, "confirmed");
+      assert.equal(after.version, before.version);
+      assert.equal(after.repliedAt?.toISOString(), before.repliedAt?.toISOString());
+      assert.equal((await database.foreverRaidSignup.findUniqueOrThrow({ where: { id: staying.signupId } })).policyChecksum, signupBefore.policyChecksum, "Refreshing attendance must not accept changed loot rules");
+      assert((await service.get(members[0], eventId)).signups.find((row) => row.isMine)!.needsAcknowledgement);
+      assert.equal((await database.foreverRaidRosterInvitation.findUniqueOrThrow({ where: { id: leaving.id } })).state, "declined");
+    });
+    await context.test("Onyxia heads, tier eligibility and direct HR editing preserve existing player choices", async () => {
+      const raw = z.record(z.string(), z.unknown()).parse(JSON.parse(await readFile("content/raid-catalogs/forever/onyxias-lair.json", "utf8")));
+      const lootId = await stageCatalog({ ...raw, sourcePatch: "head-hr-regression" }, "local-test", database);
+      await reviewCatalog(lootId, "local-test", "published", "Isolated head and token regression", database);
+      await assert.rejects(createEvent({ eventType: "raid", raidName: "Onyxia's Lair", catalogId: lootId, reserveLimit: 3, hardReserves: [18422] }), /Hard reserve/);
+      const eventId = await createEvent({ eventType: "raid", raidName: "Onyxia's Lair", catalogId: lootId, reserveLimit: 3 });
+      for (const member of [members[0], members[1]]) await act(member, await open(eventId, member), "confirm");
+      let event = await service.get(members[0], eventId);
+      assert(event.catalog!.items.some((item) => item.itemId === 18423));
+      assert(!event.catalog!.items.some((item) => item.itemId === 18422));
+      assert.equal(event.catalog!.items.filter((item) => item.kind === "token").length, 3);
+      await assert.rejects(service.reserves(members[1], eventId, { itemIds: [18422] }), /faction/);
+      await assert.rejects(service.reserves(members[1], eventId, { itemIds: [279031] }), /class/);
+      await service.reserves(members[1], eventId, { itemIds: [18423, 279033] });
+      event = await service.get(members[0], eventId);
+      const manage = (itemIds: number[]) => ({ action: "set_hard_reserves", version: event.version, itemIds });
+      await assert.rejects(service.manage(members[1], eventId, manage([18423])), /organizer/);
+      await assert.rejects(service.manage(members[0], eventId, { ...manage([]), version: event.version - 1 }), /roster changed/);
+      await assert.rejects(service.manage(members[0], eventId, manage([18422])), /faction-appropriate/);
+      await assert.rejects(service.manage(members[0], eventId, manage([999999])), /loot list/);
+      await assert.rejects(service.manage(members[0], eventId, manage([18423])), /already have soft reserves: Head of Onyxia/);
+      assert.deepEqual((await service.get(members[1], eventId)).signups.find((signup) => signup.isMine)!.reserves, [18423, 279033]);
+      await service.reserves(members[1], eventId, { itemIds: [279033] });
+      event = await service.get(members[0], eventId);
+      const originalPolicy = event.policyChecksum;
+      await service.manage(members[0], eventId, manage([18423]));
+      event = await service.get(members[0], eventId);
+      assert.deepEqual(event.hardReserves, [18423]);
+      assert.notEqual(event.policyChecksum, originalPolicy);
+      assert(event.signups.every((signup) => signup.needsAcknowledgement));
+      const version = event.version;
+      await service.manage(members[0], eventId, manage([18423]));
+      assert.equal((await service.get(members[0], eventId)).version, version);
+      await service.acknowledge(members[1], eventId, { acknowledge: true, policyChecksum: event.policyChecksum });
+      await assert.rejects(service.reserves(members[1], eventId, { itemIds: [18423] }), /hard-reserved/);
+      const audit = await database.foreverRaidAudit.findFirstOrThrow({ where: { eventId, action: "settings_updated" }, orderBy: { createdAt: "desc" } });
+      assert.equal(audit.actorId, members[0].id);
+      assert.match(JSON.stringify(audit.details), /Head of Onyxia/);
+      await database.foreverRaidEvent.update({ where: { id: eventId }, data: { reservesCloseAt: new Date(0) } });
+      event = await service.get(members[0], eventId);
+      await assert.rejects(service.manage(members[0], eventId, manage([])), /before soft reserves close/);
+      await database.foreverRaidEvent.update({ where: { id: eventId }, data: { status: "locked" } });
+      event = await service.get(members[0], eventId);
+      await assert.rejects(service.manage(members[0], eventId, manage([])), /locked|closed/i);
+    });
     await context.test(
       "Barrow catalogs and personal SR awards enforce authorization, quotas, native saving and attendance compatibility",
       async () => {

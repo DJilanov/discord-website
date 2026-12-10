@@ -906,6 +906,14 @@ label.raid-form {
 .raid-signup-editor::backdrop {
   background: #000c;
 }
+.raid-hard-reserve-editor .raid-item-checks .raid-check {
+  padding: 6px 0;
+}
+.raid-hard-reserve-editor .raid-item-checks small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
 .raid-signup-editor h2 {
   overflow-wrap: anywhere;
 }

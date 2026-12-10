@@ -7,7 +7,7 @@
   "clientBuild": null,
   "availability": "confirmed",
   "coverage": "partial",
-  "capturedAt": "2026-12-10T15:00:57.784916+00:00",
+  "capturedAt": "2026-12-10T16:35:00.000Z",
   "authorizedSource": true,
   "items": [
     {
@@ -71,6 +71,50 @@
         "Warlock",
         "Warrior"
       ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 18422,
+      "name": "Head of Onyxia",
+      "icon": "inv_misc_head_dragon_01",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=18422",
+      "lootSource": "Onyxia",
+      "kind": "quest",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage",
+        "Paladin",
+        "Priest",
+        "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "faction": "Horde",
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 18423,
+      "name": "Head of Onyxia",
+      "icon": "inv_misc_head_dragon_01",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=18423",
+      "lootSource": "Onyxia",
+      "kind": "quest",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage",
+        "Paladin",
+        "Priest",
+        "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "faction": "Alliance",
       "evidence": "source_reported"
     },
     {
@@ -214,6 +258,51 @@
         "Paladin",
         "Priest",
         "Rogue",
+        "Shaman",
+        "Warlock",
+        "Warrior"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 279031,
+      "name": "Corrupted Helm of the Warden",
+      "icon": "inv_helmet_24",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=279031",
+      "lootSource": "Onyxia",
+      "kind": "token",
+      "classes": [
+        "Druid",
+        "Hunter",
+        "Mage"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 279032,
+      "name": "Corrupted Helm of the Sentinel",
+      "icon": "inv_helmet_24",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=279032",
+      "lootSource": "Onyxia",
+      "kind": "token",
+      "classes": [
+        "Paladin",
+        "Priest",
+        "Rogue"
+      ],
+      "evidence": "source_reported"
+    },
+    {
+      "itemId": 279033,
+      "name": "Corrupted Helm of the Harbinger",
+      "icon": "inv_helmet_24",
+      "quality": 4,
+      "sourceUrl": "https://www.wowhead.com/forever/item=279033",
+      "lootSource": "Onyxia",
+      "kind": "token",
+      "classes": [
         "Shaman",
         "Warlock",
         "Warrior"

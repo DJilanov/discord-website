@@ -1,5 +1,6 @@
 "use client";
 
+import { itemMatchesFaction } from "@/lib/raids/item-eligibility";
 import { lootRole, type CombatBuild } from "@/lib/raids/signup-builds";
 import { BuildOptionsEditor } from "./build-options-editor";
 import { CatalogCoverage } from "./catalog-coverage";
@@ -727,8 +728,10 @@ export function CreateRaid({
   );
   const [hardReserveSearch, setHardReserveSearch] = useState("");
   const [region, setRegion] = useState(initialEvent?.region ?? "EU");
+  const [faction, setFaction] = useState(initialEvent?.faction ?? prefill?.faction ?? "Alliance");
   const editionCatalogs = catalogs.filter((record) => record.game === game);
-  const catalog = editionCatalogs.find((record) => record.id === catalogId);
+  const selectedCatalog = editionCatalogs.find((record) => record.id === catalogId);
+  const catalog = selectedCatalog ? { ...selectedCatalog, items: selectedCatalog.items.filter((item) => itemMatchesFaction(item, faction)) } : undefined;
   const preset = raidPresets[game].find((record) => record.name === presetName);
   const definition = eventTypeDefinitions[eventType];
   const initialRoles =
@@ -1255,7 +1258,8 @@ export function CreateRaid({
                   <select
                     name="faction"
                     aria-label="Faction"
-                    defaultValue={initialEvent?.faction ?? prefill?.faction}
+                    value={faction}
+                    onChange={(input) => { setFaction(input.target.value); setHardReserves([]); }}
                   >
                     {factions.map((value) => (
                       <option key={value}>{value}</option>

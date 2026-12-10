@@ -66,7 +66,7 @@ test("TBC tooltips never leak into Forever or a mismatched catalog name", () => 
     undefined,
   );
 });
-test("All 116 reviewed Forever raid items have edition-matched stats, effects and local icons", async () => {
+test("All reviewed Forever raid items have edition-matched tooltips and local icons", async () => {
   const bundle = itemDetailsBundleSchema.parse(
     JSON.parse(await readFile("content/raid-items/forever.json", "utf8")),
   );
@@ -88,7 +88,7 @@ test("All 116 reviewed Forever raid items have edition-matched stats, effects an
         `No level requirement for ${item.itemId}`,
       );
       assert(
-        item.details.lines.some(
+        item.kind === "quest" || item.kind === "token" || item.details.lines.some(
           (line) =>
             line.tone === "effect" ||
             /\d.*(?:Armor|Damage|Stamina|Intellect|Strength|Agility|Spirit)/.test(
@@ -108,7 +108,7 @@ test("All 116 reviewed Forever raid items have edition-matched stats, effects an
       ids.add(item.itemId);
     }
   }
-  assert.equal(ids.size, 116);
+  assert.equal(ids.size, 130);
   assert.equal(Object.keys(bundle.items).length, ids.size);
   assert.equal(
     enrichCatalogItems("tbc", [

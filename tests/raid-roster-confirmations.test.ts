@@ -14,7 +14,7 @@ import {
   rosterInvitationMessage,
 } from "../lib/raids/roster-confirmation-ui";
 import { rosterInteractionSchema } from "../lib/raids/roster-confirmation-interactions";
-import { rosterTerms } from "../lib/raids/roster-confirmations";
+import { rosterTerms, rosterJson, sameRosterAttendance } from "../lib/raids/roster-confirmations";
 
 function invitation(): InvitationView {
   return invitationViewSchema.parse({
@@ -183,4 +183,17 @@ test("Overdue active invitations keep confirmation available; obsolete offers st
   ended.offer.endsAt = "2020-01-01T00:00:00.000Z";
   const control = rosterInvitationMessage(ended).components[0].components[0];
   assert("disabled" in control && control.disabled);
+});
+
+test("Legacy attendance survives loot-only edits, but not changed duties, times, descriptions or forged stored terms", () => {
+  const { offer } = invitation();
+  const guildId = "1411533815356194968";
+  const previous = { offer: rosterJson(offer), termsHash: rosterTerms(offer, guildId), guildId };
+  const updated = { ...offer, policyChecksum: "b".repeat(64), reserveLimit: 3, roleReserveLimit: 2, hardReserves: [18423], allowDuplicates: true };
+  assert(sameRosterAttendance(previous, updated, guildId));
+  assert(!sameRosterAttendance(previous, { ...updated, role: "tank" }, guildId));
+  assert(!sameRosterAttendance(previous, { ...updated, startsAt: "2035-11-06T19:00:00Z" }, guildId));
+  assert(!sameRosterAttendance(previous, { ...updated, description: "Different raid requirements" }, guildId));
+  assert(!sameRosterAttendance(previous, updated, "1554316932948172940"));
+  assert(!sameRosterAttendance({ ...previous, termsHash: "c".repeat(64) }, updated, guildId));
 });

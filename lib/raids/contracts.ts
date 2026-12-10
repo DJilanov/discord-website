@@ -239,6 +239,11 @@ export type SignupCharacterUpdate = z.infer<typeof signupCharacterUpdateSchema>;
 
 export const eventActionSchema = z.discriminatedUnion("action", [
   z.object({
+    action: z.literal("set_hard_reserves"),
+    version: z.number().int().positive(),
+    itemIds: z.array(z.number().int().positive()).max(200).refine((ids) => new Set(ids).size === ids.length, "Hard reserves must be unique."),
+  }).strict(),
+  z.object({
     action: z.literal("set_reserve_awards"),
     version: z.number().int().positive(),
     signupId: z.string().min(1).max(100),
@@ -350,6 +355,7 @@ export interface CatalogItem {
   lootSource: string;
   kind: "boss" | "trash" | "quest" | "token" | "event";
   classes: (typeof classes)[number][];
+  faction?: "Alliance" | "Horde";
   evidence: "source_reported" | "client_observed";
 }
 export interface CatalogView {

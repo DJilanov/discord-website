@@ -1,5 +1,7 @@
 "use client";
 
+import { canReserveItem } from "@/lib/raids/item-eligibility";
+
 import { lootRole } from "@/lib/raids/signup-builds";
 
 import Link from "next/link";
@@ -26,6 +28,7 @@ import { reservePolicyLabel, reserveQuota } from "@/lib/raids/loot-policy";
 import { EventCover } from "./event-cover";
 import { CatalogCoverage } from "./catalog-coverage";
 import { ReservePolicyReview } from "./reserve-policy-review";
+import { HardReserveEditor } from "./hard-reserve-editor";
 import { ItemInspection, RaidItemIcon } from "./item-inspection";
 import { CharacterPortrait } from "./character-picker";
 import { postRaid, useRaidClock } from "./client-data";
@@ -116,14 +119,10 @@ export function SoftReserves({
   for (const signup of event.signups)
     for (const id of new Set(signup.reserves))
       reservationCounts.set(id, (reservationCounts.get(id) ?? 0) + 1);
-  const eligible = (id: number): boolean =>
-    Boolean(
-      mine &&
-      all
-        .find((item) => item.itemId === id)
-        ?.classes.includes(mine.character.className) &&
-      !event.hardReserves.includes(id),
-    );
+  const eligible = (id: number): boolean => {
+    const item = all.find((entry) => entry.itemId === id);
+    return Boolean(mine && item && canReserveItem(item, mine.character) && !event.hardReserves.includes(id));
+  };
   const shown = all
     .filter(
       (item) =>
@@ -191,6 +190,8 @@ export function SoftReserves({
         </time>
       </div>
       <CatalogCoverage catalog={event.catalog} />
+      <HardReserveEditor event={event} disabled={!reservesOpen || dirty || busy}
+        reason={!reservesOpen ? "Hard reserves are closed for this raid." : dirty ? "Save or discard your soft-reserve changes before editing hard reserves." : undefined} />
       {event.catalog && reservesOpen && mine?.needsAcknowledgement && participatingStatuses.some((status) => status === mine.status) && limit > 0 && <ReservePolicyReview key={event.policyChecksum} event={event} />}
       {mine && <p className="fine-print">Your allowance: {limit} SR{mine.reserveAwards?.consumables || event.reserveLimits?.autoConsumables ? " · +1 for consuming" : ""}{mine.reserveAwards?.bonus ? ` · +${mine.reserveAwards.bonus} extra bonus` : ""}.</p>}
       <div
@@ -380,7 +381,7 @@ export function SoftReserves({
                       const hr = event.hardReserves.includes(item.itemId);
                       const restricted = Boolean(
                         mine &&
-                        !item.classes.includes(mine.character.className),
+                        !canReserveItem(item, mine.character),
                       );
                       return (
                         <li

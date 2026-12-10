@@ -14,6 +14,7 @@ import {
   rosterJson,
   rosterOffer,
   rosterTerms,
+  sameRosterAttendance,
 } from "./roster-confirmations";
 
 export async function syncPublishedRoster(
@@ -68,7 +69,7 @@ export async function syncPublishedRoster(
           (invitation) => invitation.signupId === signup.id,
         );
         if (
-          prior?.termsHash === termsHash &&
+          prior && sameRosterAttendance(prior, offer, post.guildId) &&
           ["pending", "confirmed", "manual", "expired"].includes(prior.state)
         )
           continue;

@@ -1,3 +1,4 @@
+import { canReserveItem } from "./item-eligibility";
 import { lootRole, assignedBuild, buildFromKey, buildKey, offeredBuilds, optionsMatchClass, buildOptionsSchema } from "./signup-builds";
 import { randomUUID } from "node:crypto";
 import { isRosterInteraction, processRosterInteraction } from "./roster-confirmation-interactions";
@@ -567,7 +568,7 @@ async function processInput(
         );
         if (
           !item ||
-          !item.classes.includes(mine.character.className) ||
+          !canReserveItem(item, mine.character) ||
           event.hardReserves.includes(itemId)
         )
           throw new HttpError(
@@ -607,7 +608,7 @@ async function processInput(
               (item) =>
                 item.name.toLowerCase().includes(state.query.toLowerCase()) &&
                 mine &&
-                item.classes.includes(mine.character.className) &&
+                canReserveItem(item, mine.character) &&
                 !event.hardReserves.includes(item.itemId),
             ).length ?? 0)
           : event.signups.filter((signup) => signup.status === state.filter)

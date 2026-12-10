@@ -3374,6 +3374,65 @@ test("Create, join, reserve, bench and lock a Forever raid on desktop and mobile
     page.getByText("Soft reserves closed.", { exact: true }),
   ).toBeVisible();
 });
+test("Onyxia SoftRes shows tier tokens, the correct head and direct organizer HR controls", async ({ page, context }) => {
+  test.setTimeout(120000);
+  await signIn(context);
+  const service = raidService(db);
+  const member = await db.foreverMember.findUniqueOrThrow({ where: { id: memberIds[0] } });
+  const raw = JSON.parse(await readFile("content/raid-catalogs/forever/onyxias-lair.json", "utf8")) as Record<string, unknown>;
+  const lootId = await stageCatalog({ ...raw, sourcePatch: `browser-onyxia-${randomUUID()}` }, staffId, db);
+  await reviewCatalog(lootId, staffId, "published", "Isolated Onyxia browser regression", db);
+  const eventId = await service.create(member, { requestKey: randomUUID(), game: "forever", realm: "", eventType: "raid", title: "Synthetic Onyxia reserves", raidName: "Onyxia's Lair", region: "EU", faction: "Alliance", ruleset: "PvP", localStart: "2035-11-05T19:00", durationMinutes: 120, signupMinutesBefore: 15, reserveMinutesBefore: 15, capacity: 40, roleCaps: { tank: 4, healer: 10, damage: 26 }, admission: "open", description: "Synthetic Onyxia loot browser fixture", catalogId: lootId, reserveLimit: 3, allowDuplicates: false, hardReserves: [] });
+  const character = await service.addCharacter(member, { name: "Onyxia Browser", game: "forever", realm: "", className: "Warrior", specialization: "Fury", region: "EU", faction: "Alliance", ruleset: "PvP" });
+  await service.signup(member, eventId, { characterId: character.id, specialization: "Fury", role: "damage", acknowledge: true });
+  const apiView = await page.request.get(`/api/raids/${eventId}`);
+  expect(apiView.status(), await apiView.text()).toBe(200);
+  const response = await page.goto(`/raids/${eventId}/reserves`);
+  expect(response?.status()).toBe(200);
+  const hr = page.getByRole("button", { name: "Manage hard reserves", exact: true });
+  await expect(hr).toBeVisible();
+  const headCard = page.locator(".raid-loot-grid > li").filter({ has: page.getByRole("button", { name: "Reserve Head of Onyxia", exact: true }) });
+  await expect(headCard).toHaveCount(1);
+  await headCard.getByRole("button", { name: "Inspect Head of Onyxia", exact: true }).click();
+  const inspection = page.getByRole("dialog", { name: "Item details", exact: true });
+  await expect(inspection.locator('a[href*="item=18423"]')).toBeVisible();
+  await expect(inspection.locator('a[href*="item=18422"]')).toHaveCount(0);
+  await inspection.getByRole("button", { name: "Close item details", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Reserve Corrupted Helm of the Harbinger", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Reserve Corrupted Helm of the Warden", exact: true })).toBeDisabled();
+  await hr.click();
+  const editor = page.getByRole("dialog", { name: "Manage hard reserves", exact: true });
+  const head = editor.getByRole("checkbox", { name: /Head of Onyxia/ });
+  await head.check();
+  await editor.getByRole("button", { name: "Save hard reserves", exact: true }).click();
+  await expect(editor).not.toBeVisible();
+  await expect(headCard.getByRole("button", { name: "Reserve Head of Onyxia", exact: true })).toBeDisabled();
+  expect((await service.get(member, eventId)).hardReserves).toEqual([18423]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await hr.click();
+  await expect(head).toBeChecked();
+  await editor.screenshot({ path: "artifacts/onyxia-hard-reserve-mobile.png" });
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
+  await head.uncheck();
+  await editor.getByRole("button", { name: "Save hard reserves", exact: true }).click();
+  await expect(editor).not.toBeVisible();
+  const review = page.getByRole("region", { name: "Review loot rules to choose your items", exact: true });
+  await review.getByRole("checkbox").check();
+  await review.getByRole("button", { name: "Accept rules and choose loot", exact: true }).click();
+  await expect(review).not.toBeVisible();
+  await headCard.getByRole("button", { name: "Reserve Head of Onyxia", exact: true }).click();
+  await expect(hr).toBeDisabled();
+  await page.getByRole("button", { name: "Save reserves", exact: true }).click();
+  await expect(hr).toBeEnabled();
+  await hr.click();
+  await expect(head).toBeDisabled();
+  await expect(editor).toContainText("Already soft-reserved");
+  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+  await smokeScreen(page, "onyxia-reserves-mobile");
+  await signIn(context, 1);
+  await page.reload();
+  await expect(hr).toHaveCount(0);
+});
 test("Barrow SoftRes uses role defaults, real icons and reusable player award controls", async ({
   page,
   context,

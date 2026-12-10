@@ -142,6 +142,23 @@ export function rosterTerms(offer: RosterOffer, guildId: string): string {
   if (offer.roleReserveLimit !== undefined) terms.reserveLimit = offer.roleReserveLimit;
   return jsonChecksum({ ...terms, guildId });
 }
+
+export function sameRosterAttendance(
+  invitation: { offer: unknown; termsHash: string; guildId: string },
+  current: RosterOffer,
+  guildId: string,
+): boolean {
+  if (invitation.guildId !== guildId) return false;
+  const previous = offerSchema.safeParse(invitation.offer);
+  if (!previous.success || rosterTerms(previous.data, guildId) !== invitation.termsHash) return false;
+  // Loot consent is checked separately when choosing SRs. Keep recorded attendance
+  // when only the catalog, HRs or SR allowance changes, including legacy offers.
+  const attendance = (offer: RosterOffer): string => rosterTerms({
+    ...offer, policyChecksum: "0".repeat(64), reserveLimit: 0,
+    roleReserveLimit: 0, allowDuplicates: false, hardReserves: [],
+  }, guildId);
+  return attendance(previous.data) === attendance(current);
+}
 export async function recordRosterChange(
   client: RosterTransaction,
   eventId: string,
@@ -410,7 +427,7 @@ export async function publishRoster(
           where: { eventId_signupId: { eventId, signupId: signup.id } },
         });
         const unchanged =
-          prior?.termsHash === termsHash &&
+          prior && sameRosterAttendance(prior, offer, event.discordPost!.guildId) &&
           ["pending", "confirmed", "manual"].includes(prior.state);
         const invitation = await client.foreverRaidRosterInvitation.upsert({
           where: { eventId_signupId: { eventId, signupId: signup.id } },
@@ -539,8 +556,7 @@ export async function replyToRoster(
             "This raid has ended. Attendance confirmation is closed.",
           );
         if (
-          rosterTerms(rosterOffer(event, signup), invitation.guildId) !==
-          invitation.termsHash
+          !sameRosterAttendance(invitation, rosterOffer(event, signup), invitation.guildId)
         )
           throw new HttpError(
             409,
@@ -575,7 +591,7 @@ export async function replyToRoster(
             reserves: [],
           },
         });
-      if (input.choice === "confirmed")
+      if (input.choice === "confirmed" && offerSchema.parse(invitation.offer).policyChecksum === eventPolicyChecksum(event))
         await client.foreverRaidSignup.update({
           where: { id: signup.id },
           data: {
@@ -622,8 +638,7 @@ export async function manuallyConfirmRoster(
       ["cancelled", "finished"].includes(event.status) ||
       event.endsAt <= new Date() ||
       ["declined", "revoked", "changed"].includes(invitation.state) ||
-      rosterTerms(rosterOffer(event, signup), invitation.guildId) !==
-        invitation.termsHash
+      !sameRosterAttendance(invitation, rosterOffer(event, signup), invitation.guildId)
     )
       throw new HttpError(409, "This offer is no longer current.");
     if (invitation.state === "confirmed") return;
@@ -673,8 +688,7 @@ export async function assertRosterRepliesBeforeLock(
           (invite) =>
             invite.signupId === signup.id &&
             ["confirmed", "manual"].includes(invite.state) &&
-            invite.termsHash ===
-              rosterTerms(rosterOffer(event, signup), invite.guildId),
+            sameRosterAttendance(invite, rosterOffer(event, signup), invite.guildId),
         ),
     )
   )
@@ -738,8 +752,7 @@ export async function reconcileRosterInvitations(
         try {
           refreshedOffer = rosterOffer(event, signup);
           if (
-            rosterTerms(refreshedOffer, invitation.guildId) !==
-            invitation.termsHash
+            !sameRosterAttendance(invitation, refreshedOffer, invitation.guildId)
           )
             state = "changed";
         } catch {
@@ -768,7 +781,7 @@ export async function reconcileRosterInvitations(
       ) {
         const updated = await client.foreverRaidRosterInvitation.update({
           where: { id: invitation.id },
-          data: { offer: rosterJson(refreshedOffer), updatedAt: new Date() },
+          data: { offer: rosterJson(refreshedOffer), termsHash: rosterTerms(refreshedOffer, invitation.guildId), updatedAt: new Date() },
         });
         await queueRosterNotification(client, updated, "update");
       } else

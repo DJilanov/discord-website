@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { HttpError } from "@/lib/security";
 import { pilotDiscordIds, requireRaidPilot } from "./config";
 import { catalogBundleSchema, catalogItems } from "./catalog";
+import { canReserveItem, itemMatchesFaction } from "./item-eligibility";
 import {
   characterSchema,
   characterSpecializationSchema,
@@ -409,7 +410,7 @@ function view(event: StoredEvent, member: MemberIdentity): EventView {
             sourcePatch: bundle.sourcePatch,
             clientBuild: bundle.clientBuild,
             coverage: bundle.coverage,
-            items: enrichCatalogItems(bundle.game, bundle.items),
+            items: enrichCatalogItems(bundle.game, bundle.items.filter((item) => itemMatchesFaction(item, event.faction))),
           }
         : null,
     signups: event.signups
@@ -742,7 +743,7 @@ export function raidService(
           );
         if (catalog) {
           const ids = new Set(
-            catalogItems(catalog.bundle).map((item) => item.itemId),
+            catalogItems(catalog.bundle).filter((item) => itemMatchesFaction(item, input.faction)).map((item) => item.itemId),
           );
           if (input.hardReserves.some((id) => !ids.has(id)))
             throw new HttpError(400, "Hard reserve is not in this catalog.");
@@ -1550,12 +1551,12 @@ export function raidService(
           const item = items.find((candidate) => candidate.itemId === itemId);
           if (
             !item ||
-            !item.classes.includes(character.className) ||
+            !canReserveItem(item, character) ||
             event.hardReserves.includes(itemId)
           )
             throw new HttpError(
               400,
-              "An item is unavailable, hard-reserved or ineligible for your class.",
+              "An item is unavailable, hard-reserved or ineligible for your class or faction.",
             );
         }
         const sorted = [...itemIds].sort((a, b) => a - b);
@@ -1599,6 +1600,27 @@ export function raidService(
           return;
         }
         requireOpen(event);
+        if (input.action === "set_hard_reserves") {
+          if (!event.catalog || (await clock(client)) >= event.reservesCloseAt)
+            throw new HttpError(409, "Hard reserves can only be changed before soft reserves close.");
+          const items = catalogItems(event.catalog.bundle).filter((item) => itemMatchesFaction(item, event.faction));
+          if (input.itemIds.some((itemId) => !items.some((item) => item.itemId === itemId)))
+            throw new HttpError(400, "Choose hard reserves from this raid's faction-appropriate loot list.");
+          const after = [...input.itemIds].sort((a, b) => a - b);
+          if (jsonChecksum(after) === jsonChecksum([...event.hardReserves].sort((a, b) => a - b))) return;
+          const conflicts = items.filter((item) => after.includes(item.itemId) && event.signups.some((signup) => signup.status !== "withdrawn" && signup.reserves.includes(item.itemId)));
+          if (conflicts.length)
+            throw new HttpError(409, `These items already have soft reserves: ${conflicts.map((item) => item.name).join(", ")}. Ask those players to remove their choices before hard-reserving them.`);
+          await client.foreverRaidEvent.update({ where: { id }, data: { hardReserves: after } });
+          const names = (ids: number[]): string[] => ids.map((itemId) => items.find((item) => item.itemId === itemId)?.name ?? `Item ${itemId}`);
+          await audit(client, id, member.id, "settings_updated", {
+            changedFields: ["hardReserves"],
+            before: { hardReserves: event.hardReserves },
+            after: { hardReserves: after },
+            lootNames: { before: names(event.hardReserves), after: names(after) },
+          });
+          return;
+        }
         if (input.action === "set_reserve_groups") {
           if (!eventTypeDefinitions[event.eventType as keyof typeof eventTypeDefinitions].combatRoles || (await clock(client)) >= event.signupClosesAt)
             throw new HttpError(409, "Reserve groups can only be changed while roster selection is open.");
@@ -1766,7 +1788,7 @@ export function raidService(
             );
           const requirements = slotRequirementsSchema.parse(event.slotRequirements);
           if (!requirementsWithinCapacity(requirements,settings.capacity) || (requirements.length && !eventTypeDefinitions[settings.eventType].combatRoles) || (requirements.length && event.signups.some((row)=>row.status==="accepted" && row.partyIndex!==null && row.slotIndex!==null && row.partyIndex*5+row.slotIndex>=settings.capacity))) throw new HttpError(409,"Move or remove class reservations and selected players before reducing capacity or changing the activity.");
-          const items = catalog ? catalogItems(catalog.bundle) : [];
+          const items = catalog ? catalogItems(catalog.bundle).filter((item) => itemMatchesFaction(item, settings.faction)) : [];
           if (
             settings.hardReserves.some(
               (itemId) => !items.some((item) => item.itemId === itemId),
@@ -1823,7 +1845,7 @@ export function raidService(
               const item = items.find((entry) => entry.itemId === itemId);
               if (
                 !item ||
-                !item.classes.includes(character.className) ||
+                !canReserveItem(item, character) ||
                 settings.hardReserves.includes(itemId)
               )
                 throw new HttpError(

@@ -69,6 +69,7 @@ function itemSchema(game: RaidGame) {
       lootSource: z.string().trim().min(1).max(150),
       kind: z.enum(["boss", "trash", "quest", "token", "event"]),
       classes: z.array(z.enum(classes)).min(1).max(classes.length),
+      faction: z.enum(["Alliance", "Horde"]).optional(),
       evidence: z.enum(["source_reported", "client_observed"]),
     })
     .strict()

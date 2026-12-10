@@ -1,0 +1,143 @@
+{
+  "schema": "forever-raid-loot-supplements.v1",
+  "capturedAt": "2026-12-10T16:35:00.000Z",
+  "sources": [
+    "https://www.wowhead.com/forever/news/tier-token-groupings-in-wow-forever-384171"
+  ],
+  "items": [
+    {
+      "itemId": 18422,
+      "raidName": "Onyxia's Lair",
+      "kind": "quest",
+      "boss": "Onyxia",
+      "sourceBoss": "Onyxia",
+      "sourceNpcId": 10184,
+      "sourceSha256": "3146f1b4f64eda3c2e8d2053bf7a9d781ae1cf89725cafb5fbd15c3203d84690"
+    },
+    {
+      "itemId": 18423,
+      "raidName": "Onyxia's Lair",
+      "kind": "quest",
+      "boss": "Onyxia",
+      "sourceBoss": "Onyxia",
+      "sourceNpcId": 10184,
+      "sourceSha256": "5c24a7934366dd38edd3af7d2a9799d1352722140127a828478bee055014a483"
+    },
+    {
+      "itemId": 279024,
+      "raidName": "Hyjal Summit",
+      "kind": "token",
+      "boss": "The Wild King",
+      "sourceBoss": "The Wild King",
+      "sourceNpcId": 256466,
+      "sourceSha256": "de28300a662533df4c5809839c3999a790e49ee11d3b9e81b934789aeeed9e06"
+    },
+    {
+      "itemId": 279025,
+      "raidName": "Hyjal Summit",
+      "kind": "token",
+      "boss": "The Wild King",
+      "sourceBoss": "The Wild King",
+      "sourceNpcId": 256466,
+      "sourceSha256": "0728a4149f1b5eb762f8078b5a7fdba72cbb7791cae7d893c8ea6f227e7d5af7"
+    },
+    {
+      "itemId": 279026,
+      "raidName": "Hyjal Summit",
+      "kind": "token",
+      "boss": "The Wild King",
+      "sourceBoss": "The Wild King",
+      "sourceNpcId": 256466,
+      "sourceSha256": "1d01a43b3c1aac073b39dbe76e1e0b7971ce6829341ff40a326731f8de0bd781"
+    },
+    {
+      "itemId": 279028,
+      "raidName": "Hyjal Summit",
+      "kind": "token",
+      "boss": "Kathris the Haunted",
+      "sourceBoss": "Kathris",
+      "sourceNpcId": 250077,
+      "sourceSha256": "c2704e798188b81436b8d92339724bc73153a37f615dc0adac08f5bd2c52548c"
+    },
+    {
+      "itemId": 279029,
+      "raidName": "Hyjal Summit",
+      "kind": "token",
+      "boss": "Kathris the Haunted",
+      "sourceBoss": "Kathris",
+      "sourceNpcId": 250077,
+      "sourceSha256": "a1ffa754f52d381cf714dff834f89561363cf19a6136ecf6e718aca20946d1b0"
+    },
+    {
+      "itemId": 279030,
+      "raidName": "Hyjal Summit",
+      "kind": "token",
+      "boss": "Kathris the Haunted",
+      "sourceBoss": "Kathris",
+      "sourceNpcId": 250077,
+      "sourceSha256": "964ec0688371ea106a2aaf411098cd364ede9869411c087dc2d1969d3699d215"
+    },
+    {
+      "itemId": 279031,
+      "raidName": "Onyxia's Lair",
+      "kind": "token",
+      "boss": "Onyxia",
+      "sourceBoss": "Onyxia",
+      "sourceNpcId": 10184,
+      "sourceSha256": "6ef7b8a8baeaddb8a0eea9a780104cf13375bac08f5649ebaf064dd4166de8da"
+    },
+    {
+      "itemId": 279032,
+      "raidName": "Onyxia's Lair",
+      "kind": "token",
+      "boss": "Onyxia",
+      "sourceBoss": "Onyxia",
+      "sourceNpcId": 10184,
+      "sourceSha256": "ef6ecd9c72ac3f0aff18394c2237c9e4c8670b357aa5dfb5d37734faff2ed3a4"
+    },
+    {
+      "itemId": 279033,
+      "raidName": "Onyxia's Lair",
+      "kind": "token",
+      "boss": "Onyxia",
+      "sourceBoss": "Onyxia",
+      "sourceNpcId": 10184,
+      "sourceSha256": "8ba36a9741ebc78f99d47a1cd5f252f36b8a728eed27875af01fe13491ef2f5c"
+    },
+    {
+      "itemId": 279040,
+      "raidName": "Hyjal Summit",
+      "kind": "token",
+      "boss": "Tracker Stillwind",
+      "sourceBoss": "Tracker Stillwind",
+      "sourceNpcId": 250074,
+      "sourceSha256": "3faf15fc3d6242abb2aaf7179c914fe257df8887f3d932fe3794a1f5628d2939"
+    },
+    {
+      "itemId": 279041,
+      "raidName": "Hyjal Summit",
+      "kind": "token",
+      "boss": "Tracker Stillwind",
+      "sourceBoss": "Tracker Stillwind",
+      "sourceNpcId": 250074,
+      "sourceSha256": "e316bd749f3c27d43188733ebb30a981efd4fd7e6a44671d050b194425c902a7"
+    },
+    {
+      "itemId": 279042,
+      "raidName": "Hyjal Summit",
+      "kind": "token",
+      "boss": "Tracker Stillwind",
+      "sourceBoss": "Tracker Stillwind",
+      "sourceNpcId": 250074,
+      "sourceSha256": "eb082efc127322ecdfc1f9d3ce2c9cb36b697ad6fbaaf1ef5fe865b76a1fda4d"
+    }
+  ],
+  "unassignedTokenIds": [
+    279034,
+    279035,
+    279036,
+    279037,
+    279038,
+    279039
+  ]
+}

@@ -1,3 +1,4 @@
+import { canReserveItem } from "./item-eligibility";
 import { lootRole, buildKey, buildLabel, offeredBuilds } from "./signup-builds";
 import {
   rosterStatuses,
@@ -352,7 +353,7 @@ export function renderNativePanel(
       );
       const selectable = results.filter(
         (item) =>
-          item.classes.includes(mine!.character.className) &&
+          canReserveItem(item, mine!.character) &&
           !event.hardReserves.includes(item.itemId),
       );
       const page = selectable.slice(state.page * 10, state.page * 10 + 10);
