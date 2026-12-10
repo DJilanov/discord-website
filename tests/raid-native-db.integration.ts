@@ -12,6 +12,7 @@ import {
   rosterEventInclude,
   rosterOffer,
   rosterTerms,
+  rosterJson,
 } from "../lib/raids/roster-confirmations";
 import { rosterInteraction } from "../lib/raids/roster-confirmation-interactions";
 import { rosterControl } from "../lib/raids/roster-confirmation-ui";
@@ -326,7 +327,7 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
             filename.startsWith("035_") ||
             filename.startsWith("036_") ||
             filename.startsWith("038_") ||
-            filename.startsWith("039_") || filename.startsWith("042_") || filename.startsWith("043_") || filename.startsWith("044_") || filename.startsWith("045_")),
+            filename.startsWith("039_") || filename.startsWith("042_") || filename.startsWith("043_") || filename.startsWith("044_") || filename.startsWith("045_") || filename.startsWith("046_")),
       )
       .sort();
     for (const filename of migrations)
@@ -2208,6 +2209,58 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
         );
         assert.equal(acknowledged.policyChecksum, published.policyChecksum);
         assert.ok(acknowledged.acknowledgedAt);
+      },
+    );
+    await context.test(
+      "All reviewed Forever catalogs publish in PostgreSQL and preserve the edition and source constraints",
+      async () => {
+        for (const [file, count] of [
+          ["hyjal-summit", 85],
+          ["onyxias-lair", 10],
+        ] as const) {
+          const raw: unknown = JSON.parse(
+            await readFile(`content/raid-catalogs/forever/${file}.json`, "utf8"),
+          );
+          const candidate = z
+            .object({ raidName: z.string() })
+            .passthrough()
+            .parse(raw);
+          const id = await stageCatalog(raw, "local-test", database);
+          await reviewCatalog(
+            id,
+            "local-test",
+            "published",
+            "Isolated researched catalog test",
+            database,
+          );
+          const eventId = await createEvent({
+            eventType: "raid",
+            raidName: candidate.raidName,
+            catalogId: id,
+            reserveLimit: 3,
+            reserveLimits: defaultRoleReserves,
+          });
+          const event = await service.get(members[0], eventId);
+          assert.equal(event.catalog?.items.length, count);
+          assert.equal(event.catalog?.coverage, "partial");
+          for (const change of [
+            { raidSourceUrl: "https://other.invalid/raids/hyjal-summit/" },
+            { coverage: "complete" },
+            { raidName: "Different raid" },
+          ])
+            await assert.rejects(
+              database.foreverRaidCatalog.create({
+                data: {
+                  raidName: candidate.raidName,
+                  checksum: randomUUID().replaceAll("-", "").repeat(2),
+                  bundle: rosterJson({ ...candidate, ...change }),
+                  warnings: [],
+                  stagedBy: "local-test",
+                },
+              }),
+              /edition_contract_check/,
+            );
+        }
       },
     );
     await context.test(

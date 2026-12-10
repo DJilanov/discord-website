@@ -68,7 +68,7 @@ npm run raids:loot:import -- content/raid-catalogs/forever/onyxias-lair.json
 
 ## Release operations
 
-Apply migration 045 and activate the tested web/worker together before publishing
+Apply migrations 045 and 046 and activate the tested web/worker together before publishing
 these new schemas. Reuse the isolated candidates already prepared for Barrow;
 do not reinstall dependencies or create more large release copies. Capture
 current PM2 profiles, durable-state targets, application health and log offsets.
@@ -88,7 +88,7 @@ Private source captures, reports, release manifests and operational receipts:
 
 ## Checks
 
-73 focused unit tests, 46 native Discord database checks, 15 canonical database
+73 focused unit tests, 47 native Discord database checks, 15 canonical database
 checks, scoped strict TypeScript and ESLint passed. The desktop/mobile Playwright
 flow passed with accessibility checks, saved reserves, player awards and an
 automatic-consuming settings edit. The editor now waits for refreshed server
@@ -96,3 +96,12 @@ state before closing, preventing immediate actions against stale settings.
 The production candidate passed a full Webpack build, including application type
 checking. Test databases are isolated on loopback port 55432; none of these tests
 write to production.
+
+The initial catalog publication caught the older database edition constraint,
+which only admitted Wowhead/AtlasLoot schema names. Migration 046 explicitly
+admits the two reviewed Forever community raid/source pairs with partial
+coverage, retaining the existing Forever and TBC branches. The added database
+case publishes both actual catalogs and rejects a different raid, unsafe source
+or complete-coverage claim. No event settings changed during that failed first
+publication attempt. The nullable award migration remains unchanged after its
+production application.
