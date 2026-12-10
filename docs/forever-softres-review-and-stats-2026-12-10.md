@@ -1,6 +1,6 @@
 # SoftRes rule review and complete imported item stats
 
-Status: verified; production rollout in progress.
+Status: deployed and verified on December 10, 2026. Application commit: `a9ac6ef`.
 
 ## Rule acceptance
 
@@ -17,6 +17,9 @@ acceptance, item buttons activate on the same page. Changed rules reset consent.
 An outdated-policy response keeps selection locked and provides **Reload current
 rules**. No player is automatically acknowledged and no existing reserves are
 cleared by this interface.
+The mobile sticky Save bar stays hidden until selection is unlocked, so it cannot
+overlap the acceptance button. Tooltip set headings and the first set item are
+split into separate lines by the sanitized XML parser.
 
 ## Item details
 
@@ -63,3 +66,10 @@ Prisma/dependency installation; retain the dependency-owning previous release
 while these symlinks are in use. Private import logs, source manifests, isolated
 test receipts and deployment profiles are in
 `.data/forever-item-stats-20261210/`.
+
+Live verification read all 12 existing raid views and confirmed stats for all
+116 unique catalog items. Website health and the sampled reserves URL returned
+HTTP 200. Website and worker are online with no new errors or restarts; other
+processes, raid policies, signups and saved reserves were preserved. Temporary
+test PostgreSQL and its SSH tunnel are removed after the checks. No extra
+attendance requests or rule changes were introduced by this follow-up.
