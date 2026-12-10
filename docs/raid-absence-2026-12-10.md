@@ -1,0 +1,63 @@
+# Published-roster Absent controls
+
+Status: implemented and verified in an isolated candidate; not deployed.
+
+## Report and immediate recovery
+
+Icevice reported that they could not mark themselves absent in the December 11
+morning Barrow Deeps thread, `1565939837372989495`. The selected signup was
+**Kiya Icevice, Protection Paladin, tank**, in event
+`cmvvvp1ti000i5o4so5rn2o81`.
+
+At the owner's request, an event-row-locked operation marked that signup absent,
+released its seat and reserves, and recorded an organizer action. Other signups
+were verified unchanged. The existing attendance invitation was revoked through
+normal reconciliation; no player reply was fabricated. The same public roster
+message (`1579170280176099429`) and signup card were read back without Icevice.
+The run had nine selected players after removal. No replacement was selected.
+
+Private before/after and Discord delivery receipts are retained under
+`.data/icevice-absence-20261210/` locally and on the server.
+
+## Cause and correction
+
+The public **Absent** button opened the ordinary signup form. A selected player
+in a published roster cannot edit that form: its confirmation button is disabled,
+and the canonical signup service also rejects edits. Published participation is
+managed by the separate attendance-confirmation workflow. The defect was the
+route into the disabled form, rather than a failure to persist a valid decline.
+No retained native work request was found for this player's reported attempt;
+the routing defect was independently reproduced in the integration test.
+
+`lib/raids/native-worker.ts` now routes a selected player's **Absent** action to
+their private attendance controls, from either the original public card or an
+existing private draft. The player chooses **Decline** or **I can no longer
+attend** and submits a reason privately to the leader. Opening the controls does
+not change participation. The existing reply path records the decline and
+updates the roster. After final lock, that path preserves the immutable export
+and leaves replacement amendments to the organizer.
+
+If the worker has not yet prepared a newly selected replacement's invitation,
+the private panel explains the delay and provides the existing **Withdraw**
+flow. Character/role editing, membership checks, source validation, reply
+ownership, signup deadlines and locked-export protection retain their existing
+rules. No new endpoint, dependency, schema or configuration is required.
+
+## Verification
+
+- The new regression failed against the unchanged live worker source because
+  the private panel contained no working attendance-decline control.
+- All 45 native PostgreSQL checks passed with the correction. New coverage
+  exercises public and existing private controls, pending and confirmed replies,
+  closed signups, locked rosters, explicit reason submission, unchanged snapshots
+  and withdrawal before an invitation is available.
+- All 53 focused native, attendance, confirmation and roster-announcement unit
+  tests passed. Focused ESLint, scoped strict TypeScript and `git diff --check`
+  passed.
+- One initial test fixture tried to change an append-only publication deadline
+  and was correctly rejected by the database. The fixture was corrected to
+  close the mutable signup deadline; no integrity protection was disabled.
+
+Only the raid worker needs a source rollout. The candidate uses the current
+worker's exact dependencies and durable state. The website and unrelated
+applications do not need a rebuild or restart for this routing correction.

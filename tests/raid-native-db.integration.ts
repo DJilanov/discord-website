@@ -2399,6 +2399,226 @@ test("Native Discord PostgreSQL: draft confirmation, registration, reserves, per
       },
     );
     await context.test(
+      "Published Absent controls open a working private decline without changing the signup until submission",
+      async () => {
+        for (const scenario of [
+          "pending",
+          "confirmed",
+          "deadline",
+          "locked",
+        ] as const) {
+          const eventId = await createEvent();
+          await act(members[1], await open(eventId, members[1]), "confirm");
+          const oldPanel = await open(eventId, members[1], "mine");
+          let event = await service.get(members[0], eventId);
+          const selected = event.signups[0];
+          await publishRoster(
+            members[0],
+            eventId,
+            {
+              requestKey: randomUUID(),
+              version: event.version,
+              deadline: new Date(
+                Date.parse(event.startsAt) - 3600000,
+              ).toISOString(),
+              preparation: defaultPreparation(event.raidName, event.game),
+            },
+            database,
+          );
+          const invitation = (await rosterDashboard(members[0], eventId, database))
+            .invitations[0];
+          if (scenario !== "pending")
+            await replyToRoster(
+              members[1].discordId,
+              {
+                requestKey: randomUUID(),
+                invitationId: invitation.id,
+                version: invitation.version,
+                choice: "confirmed",
+                reason: "",
+              },
+              database,
+              async () => "member",
+            );
+          if (scenario === "deadline") {
+            await database.foreverRaidEvent.update({
+              where: { id: eventId },
+              data: { signupClosesAt: new Date(0) },
+            });
+          }
+          if (scenario === "locked") {
+            event = await service.get(members[0], eventId);
+            await service.manage(members[0], eventId, {
+              action: "lock",
+              version: event.version,
+            });
+          }
+          const before = await database.foreverRaidSignup.findUniqueOrThrow({
+            where: { id: selected.id },
+          });
+          const originalSnapshot =
+            await database.foreverRaidLootSnapshot.findUnique({
+              where: { eventId },
+            });
+          const publicPanel = await open(eventId, members[1], "absent");
+          const cachedPanel = await act(members[1], oldPanel, "absent");
+          for (const message of [publicPanel, cachedPanel]) {
+            const decline = message.components
+              .flatMap<NativeButton | NativeSelect>((row) => row.components)
+              .find(
+                (item) => item.custom_id === rosterControl(invitation, "decline"),
+              );
+            assert(decline?.type === 2);
+            assert(!decline.disabled);
+            assert.match(message.content, /reason privately to the leader/);
+            assert(
+              !message.components
+                .flatMap<NativeButton | NativeSelect>((row) => row.components)
+                .some((item) => item.type === 2 && item.label === "Confirm Absent"),
+            );
+          }
+          assert.deepEqual(
+            await database.foreverRaidSignup.findUniqueOrThrow({
+              where: { id: selected.id },
+            }),
+            before,
+          );
+          const clicked = privateInput(members[1], control(publicPanel, "decline"));
+          const modal = await rosterInteraction(clicked, database);
+          assert.equal(modal.type, 9);
+          assert.deepEqual(
+            await database.foreverRaidSignup.findUniqueOrThrow({
+              where: { id: selected.id },
+            }),
+            before,
+          );
+          const submitId = snowflake();
+          const submitted = {
+            ...privateInput(members[1], clicked.data.custom_id),
+            id: submitId,
+            token: `rsvp-absence-${submitId}`,
+            type: 5 as const,
+            data: {
+              custom_id: clicked.data.custom_id,
+              components: [
+                {
+                  type: 18,
+                  component: {
+                    type: 4 as const,
+                    custom_id: "reason",
+                    value: "Private scheduling conflict",
+                  },
+                },
+              ],
+            },
+          };
+          assert.equal((await rosterInteraction(submitted, database)).type, 5);
+          await database.foreverRaidNativeWork.update({
+            where: { id: submitId },
+            data: { nextAttemptAt: new Date(0) },
+          });
+          assert.equal(await runNativeRaidWork(database, transport), 1);
+          assert.match(
+            replies.get(submitted.token)!.embeds[0].description,
+            /response is saved/,
+          );
+          assert.equal(
+            (
+              await database.foreverRaidRosterInvitation.findUniqueOrThrow({
+                where: { id: invitation.id },
+              })
+            ).state,
+            "declined",
+          );
+          const after = await database.foreverRaidSignup.findUniqueOrThrow({
+            where: { id: selected.id },
+          });
+          assert.equal(after.status, scenario === "locked" ? "accepted" : "absent");
+          if (scenario !== "locked") {
+            assert.equal(after.partyIndex, null);
+            assert.equal(after.slotIndex, null);
+            assert.deepEqual(after.reserves, []);
+          }
+          assert.deepEqual(
+            await database.foreverRaidLootSnapshot.findUnique({
+              where: { eventId },
+            }),
+            originalSnapshot,
+          );
+          await database.foreverRaidNotification.updateMany({
+            where: { invitationId: invitation.id, status: "pending" },
+            data: { status: "cancelled" },
+          });
+        }
+      },
+    );
+    await context.test(
+      "A replacement awaiting an attendance invitation can withdraw through the Absent fallback",
+      async () => {
+        const eventId = await createEvent();
+        await act(members[0], await open(eventId, members[0]), "confirm");
+        let event = await service.get(members[0], eventId);
+        await publishRoster(
+          members[0],
+          eventId,
+          {
+            requestKey: randomUUID(),
+            version: event.version,
+            deadline: new Date(Date.parse(event.startsAt) - 3600000).toISOString(),
+            preparation: defaultPreparation(event.raidName, event.game),
+          },
+          database,
+        );
+        await act(members[1], await open(eventId, members[1]), "confirm");
+        event = await service.get(members[0], eventId);
+        const replacement = event.signups.find((signup) => !signup.isMine)!;
+        await service.manage(members[0], eventId, {
+          action: "admit",
+          version: event.version,
+          signupId: replacement.id,
+          status: "accepted",
+        });
+        assert.equal(
+          await database.foreverRaidRosterInvitation.count({
+            where: { signupId: replacement.id },
+          }),
+          0,
+        );
+        const absent = await open(eventId, members[1], "absent");
+        assert.match(absent.content, /attendance request is being prepared/);
+        assert.match(absent.content, /Use Withdraw/);
+        assert.equal(
+          (
+            await database.foreverRaidSignup.findUniqueOrThrow({
+              where: { id: replacement.id },
+            })
+          ).status,
+          "accepted",
+        );
+        const review = await act(members[1], absent, "leave");
+        await act(members[1], review, "withdraw");
+        assert.equal(
+          (
+            await database.foreverRaidSignup.findUniqueOrThrow({
+              where: { id: replacement.id },
+            })
+          ).status,
+          "withdrawn",
+        );
+        const invitations = await database.foreverRaidRosterInvitation.findMany({
+          where: { eventId },
+          select: { id: true },
+        });
+        await database.foreverRaidNotification.updateMany({
+          where: {
+            invitationId: { in: invitations.map((invitation) => invitation.id) },
+            status: "pending",
+          },
+          data: { status: "cancelled" },
+        });
+      },
+    );
+    await context.test(
       "Declined attendance leaves replacement applications open across all admission modes",
       async () => {
         for (const admission of ["automatic", "approval", "open"] as const) {

@@ -298,11 +298,18 @@ async function processInput(
     characterCanJoin(character, event),
   );
   let draft: ForeverRaidNativeDraft;
-  let notice = "";
+  const publishedAbsence =
+    target.action === "absent" &&
+    event.rosterPublished &&
+    event.signups.some((signup) => signup.isMine && signup.status === "accepted");
+  let notice = publishedAbsence
+    ? "To mark yourself absent, use the red attendance button below, then send your reason privately to the leader. Your place is kept until you submit."
+    : "";
   let terminal = false;
   if (target.kind === "event") {
-    const mode =
-      target.action === "join"
+    const mode = publishedAbsence
+      ? "mine"
+      : target.action === "join"
         ? event.signups.some(
             (signup) =>
               signup.isMine &&
@@ -360,8 +367,9 @@ async function processInput(
         "leave",
       ].includes(action)
     ) {
-      const mode =
-        action === "join" || action === "tentative" || action === "absent"
+      const mode = publishedAbsence
+        ? "mine"
+        : action === "join" || action === "tentative" || action === "absent"
           ? "signup"
           : action === "leave"
             ? "leave"
@@ -724,6 +732,8 @@ async function processInput(
       const current = await invitationView(client, invitation, true);
       if (panel.embeds[0]) panel.embeds[0].description = (panel.embeds[0].description + `\n\n**${rosterReplyLabel(current.state)}**`).slice(0, 4096);
       if (panel.components.length < 5) panel.components.unshift({ type: 1, components: rosterButtons(current) });
+    } else if (publishedAbsence) {
+      panel.content = "Your attendance request is being prepared. Use Withdraw below to release your place, or contact the raid leader.";
     }
   }
   return panel;
