@@ -1,6 +1,6 @@
 # Published-roster Absent controls
 
-Status: implemented and verified in an isolated candidate; not deployed.
+Status: deployed and verified on December 10, 2026.
 
 ## Report and immediate recovery
 
@@ -58,6 +58,21 @@ rules. No new endpoint, dependency, schema or configuration is required.
   and was correctly rejected by the database. The fixture was corrected to
   close the mutable signup deadline; no integrity protection was disabled.
 
-Only the raid worker needs a source rollout. The candidate uses the current
-worker's exact dependencies and durable state. The website and unrelated
-applications do not need a rebuild or restart for this routing correction.
+## Release
+
+Runtime source commit `9a6c048` was pushed before activation. Only
+`wow-forever-raids` moved to
+`/home/wow-forever-discord-source-releases/raid-absence-worker-20261210-r1`, using
+the previous worker's exact dependencies and durable state. The website and all
+unrelated process PIDs were preserved; no Next build or database migration was
+needed.
+
+Live verification confirmed the pushed worker source hash, an online worker
+without restarts or new error output, website health HTTP 200, and the affected
+signup page in Chrome with no JavaScript errors or failed responses. The
+task-specific isolated PostgreSQL cluster was stopped and removed. The prior
+worker source and private PM2 rollback profile remain available.
+
+The decline interaction was verified with synthetic members and Discord
+transport in the isolated database. No real player response was fabricated to
+exercise the deployed controls.
