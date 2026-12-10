@@ -1,6 +1,6 @@
 # Forever raid SoftRes release — December 10, 2026
 
-Status: verified; commit/push and live deployment in progress.
+Status: deployed and live, December 10, 2026 at 15:28 UTC.
 
 ## Scope and policy
 
@@ -105,3 +105,37 @@ case publishes both actual catalogs and rejects a different raid, unsafe source
 or complete-coverage claim. No event settings changed during that failed first
 publication attempt. The nullable award migration remains unchanged after its
 production application.
+
+## Live result
+
+- Application commit `7a2cfc8` and schema correction `dfa0f15` are pushed and
+  deployed. Both website and raid worker are online with zero restarts; other
+  application processes were preserved. Migrations 045 and 046 are applied.
+- Published partial catalogs: Barrow Deeps 21, Hyjal Summit 85, Onyxia's Lair 10.
+  Six Barrow, four Hyjal and two Onyxia confirmed upcoming raids now use these
+  catalogs and the editable 3/3/2/3 bases. Automatic consuming remains off until
+  a leader opts in. Existing signups, roster selections and event times were
+  verified unchanged inside the update transaction.
+- The five previously published rosters generated 54 updated attendance offers
+  through normal synchronization. Prior response history is retained; no reply
+  or consuming award was fabricated.
+- All 12 actual Discord cards were read back and their event-specific SR URLs
+  validated against the website policy. Website directory approvals were
+  restored through an audited owner operation after reviewing the updated cards.
+- [SoftRes announcement](https://discord.com/channels/1411533815356194968/1565932272631283853/1580607090047713362)
+  was posted once in the Forever schedule channel with all 12 reserve links,
+  allowances, save instructions, consuming options and partial-loot notice.
+  The operation checks its marker/nonce before posting on retries.
+- All 113 deployed item icons returned HTTP 200 with JPEG content. The website,
+  KFC homepage and sampled SR pages returned HTTP 200. No new application errors
+  were present after deployment.
+- Live checks also found a pre-existing, root-owned private calendar config
+  from December 9. Its owner was restored to `wowforever` while retaining mode
+  0600 and unchanged contents; this restored calendar access without exposing
+  the config or restarting that process.
+
+The immutable source manifest, event before/after preservation checks, catalog
+IDs, card receipts, PM2 profiles and announcement receipt remain in the private
+operations directory. Temporary PostgreSQL/test-source resources are removed
+after validation. Future loot discoveries require a new reviewed catalog; this
+release does not claim that every possible raid drop or tier token is known.
